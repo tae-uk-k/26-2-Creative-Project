@@ -101,10 +101,15 @@ function ShellLayout() {
   );
 }
 // 로그인 전에는 랜딩, 로그인했으면 홈으로 간다. 시연 모드는 발표용으로 랜딩을 그대로 보여 준다.
+// 로그인한 사용자가 주소를 직접 열면 앱으로 보낸다. 머리글 로고로 들어오면 랜딩을 그대로 보여 준다.
 function Root() {
   const { mode } = useRuntime();
   const session = useSession();
-  if (mode === "api" && session.data) return <Navigate to="/home" replace />;
+  const location = useLocation();
+  const fromLogo =
+    (location.state as { landing?: boolean } | null)?.landing === true;
+  if (mode === "api" && session.data && !fromLogo)
+    return <Navigate to="/home" replace />;
   return <LandingPage signedIn={Boolean(session.data)} />;
 }
 function Entry() {

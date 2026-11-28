@@ -47,7 +47,6 @@ export function AppShell({
       : role === "operator"
         ? [operator]
         : [...seller, operator];
-  const home = role === "operator" ? "/operator" : "/home";
   return (
     <>
       <a className={styles.skip} href="#main">
@@ -86,7 +85,13 @@ export function AppShell({
       )}
       <header className={styles.bar}>
         <div className={styles.inner}>
-          <Link className={styles.brand} to={home} aria-label="seelo 처음 화면">
+          {/* 로고는 랜딩으로 간다. 로그인한 사용자도 랜딩을 보도록 표시를 넘긴다. */}
+          <Link
+            className={styles.brand}
+            to="/"
+            state={{ landing: true }}
+            aria-label="seelo 소개 화면"
+          >
             <img src="/images/logo.png" width="78" height="38" alt="seelo" />
           </Link>
           <nav className={styles.nav} aria-label="주요 메뉴">

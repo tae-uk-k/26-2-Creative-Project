@@ -479,6 +479,19 @@ describe("화면 통합", () => {
       ).toBeUndefined(),
     );
   });
+  it("로고를 누르면 로그인한 사용자도 랜딩을 본다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, demoUsers.seller);
+    runtime.gateway.stores = vi.fn().mockResolvedValue([]);
+    // 주소를 직접 열면 앱 첫 화면으로 보낸다.
+    mount("/", runtime);
+    await screen.findByRole("heading", { name: "오늘 할 일" });
+    fireEvent.click(screen.getByRole("link", { name: "seelo 소개 화면" }));
+    await screen.findByRole("heading", {
+      name: "AI 검색에서 우리 상품이 답이 되도록",
+    });
+    expect(screen.getByRole("link", { name: "내 스토어" })).toBeDefined();
+  });
   it("시연에서 사장님 화면과 운영자 화면은 메뉴부터 나뉜다", async () => {
     mount("/home");
     await screen.findByRole("heading", { name: "오늘 할 일" });
