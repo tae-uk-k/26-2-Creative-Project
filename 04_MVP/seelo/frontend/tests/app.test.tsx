@@ -81,6 +81,21 @@ describe("화면 통합", () => {
       ),
     ).toBeDefined();
     expect(screen.getByRole("link", { name: "로그인" })).toBeDefined();
+    // SEO 비교 구간 제목 바로 아래 문장.
+    const comparison = screen.getByRole("heading", {
+      name: "SEO랑 다른건가요?",
+    });
+    expect(comparison.nextElementSibling?.textContent).toBe(
+      "평균 10개 중 8개의 쇼핑몰을 AI가 읽지 못합니다.",
+    );
+    // 비교 구간 아래 GEO 사례 두 개. 출처 링크를 함께 단다.
+    const cases = screen.getByRole("list", { name: "GEO 사례" });
+    expect(within(cases).getAllByRole("listitem")).toHaveLength(2);
+    expect(cases.textContent).toContain("7.4배");
+    expect(cases.textContent).toContain(
+      "ChatGPT가 Zara의 외부 링크 유입 트래픽의 16%를 만들어내고 있습니다.",
+    );
+    expect(within(cases).getAllByRole("link")).toHaveLength(2);
     // 시안의 히어로처럼 무료 진단 버튼이 준비 중 안내를 연다.
     const diagnosis = screen.getByRole("button", { name: "무료 진단받기" });
     expect(diagnosis.getAttribute("popovertarget")).toBe("diagnosis-notice");

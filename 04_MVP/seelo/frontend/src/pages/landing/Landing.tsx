@@ -208,6 +208,9 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
           <div className="wrap comparison-layout">
             <div className="detail-copy comparison-copy">
               <h2 id="comparison-title">SEO랑 다른건가요?</h2>
+              <p className="lead comparison-stat">
+                평균 10개 중 8개의 쇼핑몰을 AI가 읽지 못합니다.
+              </p>
               <p className="lead">
                 이제는 검색 엔진 최적화(SEO)를 넘어,
                 <br />
@@ -256,6 +259,44 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               GEO는 AI가 선택한 <strong>&apos;단 하나의 정답&apos;</strong>이
               되는 것입니다.
             </p>
+            {/* GEO 사례. 비교표와 같은 어두운 카드로 둔다. 근거는 02_조사/GEO_성장사례와_랜딩문구근거_20261129.md */}
+            <ul className="geo-cases" aria-label="GEO 사례">
+              <li>
+                <span className="geo-case-name">풀무원 공식몰</span>
+                <strong className="geo-case-figure">7.4배</strong>
+                <p>
+                  AI가 읽기 쉽게 상품 정보를 정리한 뒤 구매 건수가 7.4배
+                  늘었습니다.
+                </p>
+                <small>
+                  <a
+                    href="https://www.inews24.com/view/2008387"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    풀무원 발표 · 적용 전후 4개월 비교 · 2026년 9월
+                  </a>
+                </small>
+              </li>
+              <li>
+                <span className="geo-case-name">ZARA</span>
+                <strong className="geo-case-figure">16%</strong>
+                <p>
+                  ChatGPT가 Zara의 외부 링크 유입 트래픽의 16%를 만들어내고
+                  있습니다.
+                </p>
+                <small>
+                  <a
+                    href="https://www.mckinsey.com/~/media/mckinsey/industries/retail/our%20insights/state%20of%20fashion/2026/the-state-of-fashion-2026.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    BoF·McKinsey The State of Fashion 2026 · SimilarWeb, 2025년
+                    6~8월
+                  </a>
+                </small>
+              </li>
+            </ul>
           </div>
         </section>
 
