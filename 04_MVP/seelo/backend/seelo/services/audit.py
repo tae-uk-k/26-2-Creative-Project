@@ -31,6 +31,11 @@ ACTIONS = frozenset(
         "commerce.manual",
         "commerce.job",
         "commerce.measure",
+        # 통합 관리: 설정 이메일의 관리자 지정, 관리자 화면의 역할 변경·잠금 해제·세션 종료
+        "admin.bootstrap",
+        "admin.user_role",
+        "admin.user_unlock",
+        "admin.user_sessions",
     }
 )
 

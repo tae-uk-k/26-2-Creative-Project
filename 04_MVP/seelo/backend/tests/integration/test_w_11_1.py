@@ -87,12 +87,15 @@ async def assert_other_ids_denied(db, client):
         "product_id": product.id,
         "job_id": commerce_job.id,
         "set_id": measure_set.id,
+        # 통합 관리의 회원 경로는 관리자 전용이다. 일반 회원에게는 403이어야 한다.
+        "user_id": w["owner_id"],
     }
     bodies = {
         "/api/fix/plans/{plan_id}/approve": {"items": []},
         "/api/admin/fix-requests/{request_id}/reject": {"reason": "검사"},
         "/api/admin/connections/{connection_id}/verify": {"manualResult": "connected"},
         "/api/admin/fix-logs/{fix_log_id}/manual-done": {},
+        "/api/admin/users/{user_id}/role": {"role": "admin"},
     }
     await make_user(db, "other@seelo.test")
     await login(client, "other@seelo.test")

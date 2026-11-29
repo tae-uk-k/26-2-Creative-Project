@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from seelo.api import (
     account,
     admin,
+    admin_console,
     auth,
     commerce,
     diagnosis,
@@ -39,6 +40,7 @@ ROUTERS = [
     fix_report.router,
     reports.router,
     admin.router,
+    admin_console.router,
 ]
 
 api_router = APIRouter(dependencies=[Depends(load_session), Depends(verify_csrf)])

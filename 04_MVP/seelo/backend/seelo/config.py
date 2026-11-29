@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     session_ttl_days: int = 14
     trusted_proxy_ips: str = "127.0.0.1"
+    # 쉼표로 구분한 관리자 이메일. 인증을 마친 이 계정이 로그인하면 관리자 역할을 준다.
+    # 목록에서 빼도 역할을 거두지 않는다. 해제는 관리 화면이나 scripts/create_admin.py --revoke로 한다.
+    seelo_admin_emails: str = ""
 
     # OAuth
     google_oauth_client_id: str = ""
@@ -132,6 +135,11 @@ class Settings(BaseSettings):
     @property
     def admin_emails(self) -> list[str]:
         return [e.strip() for e in self.admin_notify_emails.split(",") if e.strip()]
+
+    @property
+    def admin_role_emails(self) -> frozenset[str]:
+        """관리자 역할을 줄 이메일(소문자). 알림 수신 목록(admin_emails)과 다르다."""
+        return frozenset(e.strip().lower() for e in self.seelo_admin_emails.split(",") if e.strip())
 
     @model_validator(mode="after")
     def _prod_guard(self) -> "Settings":

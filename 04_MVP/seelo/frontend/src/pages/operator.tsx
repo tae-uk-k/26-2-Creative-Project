@@ -17,6 +17,7 @@ import { List, ListRow } from "../ui/List";
 import { Tabs } from "../ui/Overlay";
 import { PlatformMark } from "../ui/AppShell";
 import { managerLabels, managerTones, when } from "../ui/labels";
+import { OperatorNav } from "./admin";
 import { QueryState, formValues } from "./common";
 import styles from "./operator.module.css";
 
@@ -82,7 +83,9 @@ export function OperatorPage() {
       <PageHeader
         title="운영 관리"
         description="고객이 승인한 범위만 실행합니다."
-      />
+      >
+        <OperatorNav />
+      </PageHeader>
       <Stack>
         <Tabs
           label="작업 종류"

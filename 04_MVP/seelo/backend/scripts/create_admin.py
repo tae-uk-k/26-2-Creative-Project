@@ -1,7 +1,9 @@
-"""인증을 마친 계정을 관리자로 바꾼다(01 2장). 관리자 계정은 이 스크립트로만 만든다.
+"""인증을 마친 계정을 관리자로 바꾼다(01 2장).
 
 실행: python scripts/create_admin.py --email someone@example.com [--revoke]
 - 가입·이메일 인증을 먼저 마친 계정만 바꾼다. 비밀번호는 다루지 않는다.
+- 관리자를 지정하는 다른 경로: 서버 설정 SEELO_ADMIN_EMAILS(로그인할 때 부여),
+  통합 관리의 회원 화면(관리자만).
 """
 
 import argparse

@@ -29,6 +29,13 @@ import {
   VerifyPage,
 } from "../pages/auth";
 import { AccountPage } from "../pages/account";
+import {
+  AdminAuditPage,
+  AdminJobsPage,
+  AdminMemberPage,
+  AdminMembersPage,
+  AdminOverviewPage,
+} from "../pages/admin";
 import { ExposurePage } from "../pages/exposure";
 import { HomePage } from "../pages/home";
 import { LandingPage } from "../pages/landing/Landing";
@@ -251,6 +258,14 @@ export function AppRoutes() {
           />
           <Route path="exposure" element={<ExposurePage />} />
           <Route path="operator" element={<OperatorPage />} />
+          <Route path="operator/overview" element={<AdminOverviewPage />} />
+          <Route path="operator/members" element={<AdminMembersPage />} />
+          <Route
+            path="operator/members/:userId"
+            element={<AdminMemberPage />}
+          />
+          <Route path="operator/jobs" element={<AdminJobsPage />} />
+          <Route path="operator/audit" element={<AdminAuditPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

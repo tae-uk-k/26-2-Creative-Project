@@ -12,6 +12,7 @@ import {
   passwordChangeSchema,
   type AccountApi,
 } from "../api/account";
+import { createAdminApi, createDemoAdminApi } from "../api/admin";
 import { createDemoGateway } from "../commerce/demo-gateway";
 import { createHttpGateway } from "../commerce/http-gateway";
 import type { VideoBackend } from "../commerce/video-gateway";
@@ -64,6 +65,8 @@ export function createRuntime(
       mode === "demo"
         ? demoAccountApi()
         : (video?.account ?? createAccountApi(client)),
+    // 통합 관리. 시연·영상 모드는 메모리 자료로 화면만 보여 준다.
+    admin: mode === "api" ? createAdminApi(client) : createDemoAdminApi(),
     gateway:
       mode === "demo"
         ? createDemoGateway(() =>
