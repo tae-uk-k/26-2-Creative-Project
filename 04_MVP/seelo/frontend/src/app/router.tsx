@@ -1,5 +1,5 @@
 import "../styles/base.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -14,6 +14,7 @@ import {
 import { consumeOAuthReturn, safeReturnTo } from "../api/auth";
 import { useStores } from "./commerce";
 import {
+  acceptSession,
   restartDemo,
   switchDemoPersona,
   useRuntime,
@@ -100,12 +101,50 @@ function ShellLayout() {
     />
   );
 }
-// 로그인 전에는 랜딩, 로그인했으면 홈으로 간다. 시연 모드는 발표용으로 랜딩을 그대로 보여 준다.
+// 로그인 전에는 랜딩, 로그인했으면 홈으로 간다. 시연·영상 모드는 발표용으로 랜딩을 그대로 보여 준다.
 function Root() {
   const { mode } = useRuntime();
   const session = useSession();
   if (mode === "api" && session.data) return <Navigate to="/home" replace />;
   return <LandingPage signedIn={Boolean(session.data)} />;
+}
+// 영상 시연을 처음 상태로 돌린다. 자료·로그인을 지우고 소개 화면으로 간다.
+function VideoReset() {
+  const { video } = useRuntime();
+  useEffect(() => {
+    video?.reset();
+    window.location.replace("/");
+  }, [video]);
+  return null;
+}
+// 영상 시연의 소셜 로그인. 동의 화면 없이 돌아온다(서버의 가짜 외부 호출 모드와 같은 흐름).
+function VideoOAuth() {
+  const runtime = useRuntime();
+  const navigate = useNavigate();
+  const { provider = "" } = useParams();
+  const [params] = useSearchParams();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !runtime.video) return;
+    done.current = true;
+    const target = runtime.video.social(
+      provider === "kakao" ? "kakao" : "google",
+      params.get("intent") === "signup" ? "signup" : "login",
+    );
+    if (target !== "/home") {
+      navigate(target, { replace: true });
+      return;
+    }
+    void runtime.auth
+      .me()
+      .then((user) => acceptSession(runtime, user))
+      .then(() => navigate(consumeOAuthReturn(), { replace: true }));
+  }, [navigate, params, provider, runtime]);
+  return (
+    <Page width="narrow">
+      <QueryState pending error={null} retry={() => undefined} lines={1} />
+    </Page>
+  );
 }
 function Entry() {
   const { mode } = useRuntime();
@@ -175,6 +214,12 @@ export function AppRoutes() {
         element={authPage(<PendingSignupPage />)}
       />
       <Route path="signup/terms" element={authPage(<PendingSignupPage />)} />
+      {mode === "video" && (
+        <>
+          <Route path="demo/reset" element={<VideoReset />} />
+          <Route path="demo/oauth/:provider" element={<VideoOAuth />} />
+        </>
+      )}
       <Route path="terms" element={<TermsPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route element={<SessionGuard />}>

@@ -71,6 +71,8 @@ export const jobErrors: Record<string, string> = {
   active_plan: "승인·저장 중인 정비안이 있어 새로 만들지 않았습니다.",
   no_automatic_fields:
     "현재 수정 방식에서 자동 저장할 수 있는 항목이 없습니다.",
+  browser_read_failed:
+    "관리 화면에서 상품을 읽지 못했습니다. 상품번호를 확인해 주세요.",
 };
 export function jobMessage(code: string | null | undefined): string {
   return code ? (jobErrors[code] ?? `작업 실패: ${code}`) : "";

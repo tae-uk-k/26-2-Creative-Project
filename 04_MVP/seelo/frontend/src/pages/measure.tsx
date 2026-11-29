@@ -63,7 +63,12 @@ export function MeasurePage() {
       {session.data && session.data.role !== "admin" ? (
         <Notice tone="error">운영자 계정만 측정을 관리할 수 있어요.</Notice>
       ) : (
-        <MeasureConsole productId={ids.productId} back={back} />
+        <MeasureConsole
+          key={workspace.data?.product.name ?? "loading"}
+          productId={ids.productId}
+          back={back}
+          productName={workspace.data?.product.name}
+        />
       )}
     </Page>
   );
@@ -71,11 +76,15 @@ export function MeasurePage() {
 function MeasureConsole({
   productId,
   back,
+  productName,
 }: {
   productId: number;
   back: string;
+  productName?: string;
 }) {
   const runtime = useRuntime();
+  // 영상 시연은 상품에 맞는 질문 예시를 미리 채운다.
+  const example = runtime.video?.hints.measureExample(productName ?? "");
   const sets = useMeasureSets(productId);
   const runs = useMeasureRuns(productId);
   const refresh = () =>
@@ -130,7 +139,13 @@ function MeasureConsole({
             className={styles.form}
             onSubmit={submit((form) => createSet.mutate(form))}
           >
-            <TextField label="세트 이름" name="name" required maxLength={100} />
+            <TextField
+              label="세트 이름"
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={example?.name}
+            />
             <TextArea
               label='고정 질문 (한 줄에 "ID | 질문" 또는 "ID | 질문군 | 질문")'
               name="queries"
@@ -140,6 +155,7 @@ function MeasureConsole({
                 "G01 | 울 함량 50% 이상 니트를 찾아줘\nG02 | general | 7만원대 라운드넥 니트 추천해줘"
               }
               hint="질문에 상품명이나 상품 주소를 넣지 않아요."
+              defaultValue={example?.queries}
             />
             <TextArea
               label="대상 상품명 (한 줄에 하나, 비우면 등록된 상품명)"

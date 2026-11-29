@@ -26,7 +26,7 @@ import {
   useStore,
   useStores,
 } from "../app/commerce";
-import { useRuntime, useSession } from "../app/runtime";
+import { useRuntime, useSession, type RuntimeMode } from "../app/runtime";
 import {
   apiStoreSteps,
   storeReady,
@@ -394,11 +394,16 @@ function MenuPath({ items }: { items: string[] }) {
   );
 }
 // 초대할 seelo 담당자 정보. 빌드 설정에서 받는다(VITE_SEELO_MANAGER_NAME·PHONE).
-function managerContact(demo: boolean) {
+// 설정이 없으면 시연은 예시 값을 쓴다. 영상 시연 값은 발급하지 않는 010-0000 국번이다.
+function managerContact(mode: RuntimeMode) {
   const name = import.meta.env.VITE_SEELO_MANAGER_NAME as string | undefined;
   const phone = import.meta.env.VITE_SEELO_MANAGER_PHONE as string | undefined;
   if (name && phone) return { name, phone };
-  return demo ? { name: "seelo 시연 담당자", phone: "010-0000-0000" } : null;
+  if (mode === "video")
+    return { name: "seelo 파트너팀", phone: "010-0000-2026" };
+  return mode === "demo"
+    ? { name: "seelo 시연 담당자", phone: "010-0000-0000" }
+    : null;
 }
 const guides: Record<
   Platform,
@@ -549,14 +554,12 @@ function Delegation({ store }: { store: Store }) {
           <Timeline
             guide
             label="권한 위임 순서"
-            items={guide
-              .steps(managerContact(runtime.mode === "demo"))
-              .map((step) => ({
-                key: step.title,
-                title: step.title,
-                content: step.content,
-                state: "todo" as StepState,
-              }))}
+            items={guide.steps(managerContact(runtime.mode)).map((step) => ({
+              key: step.title,
+              title: step.title,
+              content: step.content,
+              state: "todo" as StepState,
+            }))}
           />
           <div className={styles.guideActions}>
             <ExternalButton
@@ -587,6 +590,8 @@ function Delegation({ store }: { store: Store }) {
 // 운영자만 본다. 위임 목록·관리 화면에 보이는 값을 그대로 기록해야 실행기가 대조한다.
 function OperatorVerify({ store }: { store: Store }) {
   const action = useShopAction(store.id);
+  // 영상 시연은 관리 화면에 보이는 값을 미리 채워 둔다. 실제 운영은 화면을 보고 직접 적는다.
+  const video = useRuntime().mode === "video";
   return (
     <Panel title="운영자 · 권한 확인" small flat>
       <form
@@ -610,15 +615,19 @@ function OperatorVerify({ store }: { store: Store }) {
           label="관리 화면에 보이는 스토어 이름"
           name="storeName"
           maxLength={100}
-          defaultValue={store.delegatedIdentity?.storeName ?? ""}
+          defaultValue={
+            store.delegatedIdentity?.storeName ?? (video ? store.name : "")
+          }
           hint="실행기가 이 값과 화면 값을 정확히 대조합니다."
         />
         <TextField
           label="위임 목록의 고유 ID (확인한 경우)"
           name="storeId"
           maxLength={100}
-          pattern="[A-Za-z0-9_.:-]+"
-          defaultValue={store.delegatedIdentity?.storeId ?? ""}
+          pattern="[A-Za-z0-9_.:\-]+"
+          defaultValue={
+            store.delegatedIdentity?.storeId ?? (video ? store.externalId : "")
+          }
         />
         <ErrorMessage error={action.error} />
         <Button type="submit" loading={action.isPending}>

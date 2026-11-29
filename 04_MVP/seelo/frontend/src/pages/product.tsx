@@ -13,7 +13,7 @@ import {
   useMeasureRuns,
   useWorkspace,
 } from "../app/commerce";
-import { useSession } from "../app/runtime";
+import { useRuntime, useSession } from "../app/runtime";
 import {
   phaseIsError,
   productStep,
@@ -178,7 +178,7 @@ function ProductView({ workspace }: { workspace: Workspace }) {
                 <PhaseCard phase={phase} ctx={ctx} />
                 {ctx.plan &&
                   ctx.plan.changes.length > 0 &&
-                  !["questions", "review"].includes(phase) && (
+                  !["questions", "review", "preparing"].includes(phase) && (
                     <PlanSummary ctx={ctx} plan={ctx.plan} />
                   )}
                 <HistoryPanel workspace={workspace} admin={viewer.admin} />
@@ -275,7 +275,17 @@ function PhaseCard({ phase, ctx }: { phase: ProductPhase; ctx: StepContext }) {
           )}
         </Hero>
       );
-    case "preparing":
+    case "preparing": {
+      // 작업 결과에 단계(stage)가 오면 그 단계까지 진행을 표시한다. 없으면 자료 조사 중으로 본다.
+      const steps = [
+        { key: "research", title: "상품 자료 조사" },
+        { key: "needs", title: "필요한 정보 판단" },
+        { key: "plan", title: "정비안 만들기" },
+      ];
+      const stage = steps.findIndex(
+        (step) => step.key === workspace.product.prepareJob?.result.stage,
+      );
+      const current = Math.max(0, stage);
       return (
         <Hero
           emoji="🧠"
@@ -285,19 +295,20 @@ function PhaseCard({ phase, ctx }: { phase: ProductPhase; ctx: StepContext }) {
         >
           <Timeline
             label="AI 준비 진행"
-            items={[
-              {
-                key: "research",
-                title: "상품 자료 조사",
-                state: "current",
-                busy: true,
-              },
-              { key: "needs", title: "필요한 정보 판단", state: "todo" },
-              { key: "plan", title: "정비안 만들기", state: "todo" },
-            ]}
+            items={steps.map((step, index) => ({
+              ...step,
+              state:
+                index < current
+                  ? "done"
+                  : index === current
+                    ? "current"
+                    : "todo",
+              busy: index === current,
+            }))}
           />
         </Hero>
       );
+    }
     case "prepare_failed":
       return (
         <Hero
@@ -726,6 +737,7 @@ function OperatorApply({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
   );
 }
 function ManualForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
+  const video = useRuntime().mode === "video";
   return (
     <form
       className={styles.form}
@@ -751,7 +763,17 @@ function ManualForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
         required
         label="관리 화면에 승인한 모든 값을 저장하고 재조회했습니다."
       />
-      <TextArea label="작업 기록" name="note" required maxLength={1000} />
+      <TextArea
+        label="작업 기록"
+        name="note"
+        required
+        maxLength={1000}
+        defaultValue={
+          video
+            ? "판매자센터 상품 수정 화면에서 상세설명과 상품 속성을 승인한 값으로 저장하고 다시 열어 확인함"
+            : undefined
+        }
+      />
       <Button
         type="submit"
         loading={ctx.pending}
@@ -763,6 +785,16 @@ function ManualForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
   );
 }
 function PublicationForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
+  // 영상 시연은 공개 상품 주소와 기록 문구를 미리 채운다. 일치 확인은 운영자가 직접 고른다.
+  const { video } = useRuntime();
+  const { store, product } = ctx.workspace;
+  const url = (mobile: boolean) =>
+    video?.hints.publicUrl(
+      store.platform,
+      store.externalId,
+      product.externalId,
+      mobile,
+    );
   return (
     <details className={styles.more} open>
       <summary>운영자 · 공개 페이지 확인 기록</summary>
@@ -782,13 +814,35 @@ function PublicationForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
           });
         }}
       >
-        <TextField label="PC 주소" name="pcUrl" type="url" required />
-        <TextField label="모바일 주소" name="mobileUrl" type="url" required />
+        <TextField
+          label="PC 주소"
+          name="pcUrl"
+          type="url"
+          required
+          defaultValue={url(false)}
+        />
+        <TextField
+          label="모바일 주소"
+          name="mobileUrl"
+          type="url"
+          required
+          defaultValue={url(true)}
+        />
         <div>
           <Checkbox name="pcMatches" label="PC 값 일치" />
           <Checkbox name="mobileMatches" label="모바일 값 일치" />
         </div>
-        <TextArea label="확인 기록" name="note" required maxLength={1000} />
+        <TextArea
+          label="확인 기록"
+          name="note"
+          required
+          maxLength={1000}
+          defaultValue={
+            video
+              ? "PC·모바일 상세페이지 하단에 상품 정보 영역이 보이는 것을 확인"
+              : undefined
+          }
+        />
         <Button type="submit" loading={ctx.pending} disabled={ctx.busy}>
           공개 반영 확인 기록
         </Button>

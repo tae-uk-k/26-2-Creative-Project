@@ -80,12 +80,18 @@ function SocialButtons({
   intent: "login" | "signup";
   returnTo: string | null;
 }) {
+  const { mode } = useRuntime();
   const remember = () => rememberOAuthReturn(returnTo);
+  // 영상 시연은 서버 대신 시연 경로로 보낸다. 동의 화면 없이 돌아온다.
+  const start = (provider: "kakao" | "google") =>
+    mode === "video"
+      ? `/demo/oauth/${provider}?intent=${intent}`
+      : `/api/oauth/${provider}/start?intent=${intent}`;
   return (
     <div className={styles.social}>
       <a
         className={[styles.socialButton, styles.kakao].join(" ")}
-        href={`/api/oauth/kakao/start?intent=${intent}`}
+        href={start("kakao")}
         onClick={remember}
       >
         <span className={styles.socialMark} aria-hidden="true">
@@ -95,7 +101,7 @@ function SocialButtons({
       </a>
       <a
         className={[styles.socialButton, styles.google].join(" ")}
-        href={`/api/oauth/google/start?intent=${intent}`}
+        href={start("google")}
         onClick={remember}
       >
         <span className={styles.socialMark} aria-hidden="true">

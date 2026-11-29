@@ -14,11 +14,18 @@ import {
 } from "../api/account";
 import { createDemoGateway } from "../commerce/demo-gateway";
 import { createHttpGateway } from "../commerce/http-gateway";
+import type { VideoBackend } from "../commerce/video-gateway";
 
 export const sessionKey = ["session"] as const;
 const isCommerce = (query: { queryKey: readonly unknown[] }) =>
   query.queryKey[0] !== "session";
-export function createRuntime(mode: "api" | "demo") {
+// api: 실제 서버, demo: 메모리 시연(시연 띠로 화면 전환), video: 영상 촬영용 시연(가짜 로그인·저장 유지).
+export type RuntimeMode = "api" | "demo" | "video";
+// video 모드는 시연 자료(video-gateway)를 따로 불러와 넘긴다. 실제 서비스 번들에 시연 자료를 넣지 않는다.
+export function createRuntime(
+  mode: RuntimeMode,
+  videoBackend: VideoBackend | null = null,
+) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -42,17 +49,30 @@ export function createRuntime(mode: "api" | "demo") {
       queryClient.setQueryData(sessionKey, null);
     },
   });
+  if (mode === "video" && !videoBackend)
+    throw new Error("video 모드에는 시연 자료가 필요합니다.");
+  const video = mode === "video" ? videoBackend : null;
+  // 영상 시연은 다른 창(사장님·운영자)에서 바꾼 자료를 바로 반영한다.
+  video?.onChange(() => {
+    void queryClient.invalidateQueries({ predicate: isCommerce });
+  });
   return {
     mode,
     queryClient,
-    auth: createAuthApi(client),
-    account: mode === "demo" ? demoAccountApi() : createAccountApi(client),
+    auth: video?.auth ?? createAuthApi(client),
+    account:
+      mode === "demo"
+        ? demoAccountApi()
+        : (video?.account ?? createAccountApi(client)),
     gateway:
       mode === "demo"
         ? createDemoGateway(() =>
             queryClient.getQueryData<User | null>(sessionKey),
           )
-        : createHttpGateway(client),
+        : (video?.gateway ?? createHttpGateway(client)),
+    // 진행 중 작업을 다시 조회하는 간격(ms). 영상 시연은 몇 초 만에 끝나므로 더 자주 본다.
+    poll: video ? { work: 1000, measure: 1500 } : { work: 3000, measure: 5000 },
+    video,
     clearCommerce,
   };
 }
@@ -154,7 +174,7 @@ export function useSession() {
         throw error;
       }
     },
-    enabled: runtime.mode === "api",
+    enabled: runtime.mode !== "demo",
     initialData:
       runtime.mode === "demo" ? demoUsers[storedPersona()] : undefined,
     staleTime: 30_000,
@@ -175,7 +195,7 @@ export function useLogout() {
   const runtime = useRuntime();
   return useMutation({
     mutationFn: async () => {
-      if (runtime.mode === "api") await runtime.auth.logout();
+      if (runtime.mode !== "demo") await runtime.auth.logout();
     },
     onSuccess: async () => {
       await runtime.queryClient.cancelQueries();

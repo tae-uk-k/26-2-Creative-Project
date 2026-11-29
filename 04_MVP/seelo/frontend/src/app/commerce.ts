@@ -143,7 +143,7 @@ export function useImportProduct(id: number) {
   });
 }
 export function useWorkspace(storeId: number, productId: number) {
-  const { gateway } = useRuntime();
+  const { gateway, poll } = useRuntime();
   return useQuery({
     queryKey: keys.workspace(storeId, productId),
     queryFn: ({ signal }) => gateway.workspace(storeId, productId, signal),
@@ -153,7 +153,7 @@ export function useWorkspace(storeId: number, productId: number) {
       Number.isSafeInteger(productId) &&
       productId > 0,
     refetchInterval: (query) =>
-      query.state.data && isRunning(query.state.data) ? 3000 : false,
+      query.state.data && isRunning(query.state.data) ? poll.work : false,
     refetchIntervalInBackground: false,
   });
 }
@@ -177,12 +177,13 @@ export const activeJob = (job: Job | null | undefined) =>
   Boolean(job && ["queued", "running"].includes(job.status) && !job.stale);
 // 브라우저 작업은 끝날 때까지 3초마다 조회한다. 끝난 작업·중단 의심 작업은 더 조회하지 않는다.
 export function useJob(jobId: number | undefined) {
-  const { gateway } = useRuntime();
+  const { gateway, poll } = useRuntime();
   return useQuery({
     queryKey: ["commerce", "job", jobId] as const,
     queryFn: ({ signal }) => gateway.job(jobId!, signal),
     enabled: jobId !== undefined && Number.isSafeInteger(jobId) && jobId > 0,
-    refetchInterval: (query) => (activeJob(query.state.data) ? 3000 : false),
+    refetchInterval: (query) =>
+      activeJob(query.state.data) ? poll.work : false,
     refetchIntervalInBackground: false,
   });
 }
@@ -218,7 +219,7 @@ export function useMeasureSets(productId: number) {
   });
 }
 export function useMeasureRuns(productId: number) {
-  const { gateway } = useRuntime();
+  const { gateway, poll } = useRuntime();
   return useQuery({
     queryKey: measureKeys.runs(productId),
     queryFn: ({ signal }) => gateway.measureRuns(productId, signal),
@@ -227,13 +228,13 @@ export function useMeasureRuns(productId: number) {
       query.state.data?.some((run) =>
         ["queued", "running"].includes(run.status),
       )
-        ? 5000
+        ? poll.measure
         : false,
   });
 }
 // 여러 상품의 측정 회차를 한 번에 조회한다. AI 노출 현황 목록에서 쓴다.
 export function useMeasureRunsMany(productIds: number[]) {
-  const { gateway } = useRuntime();
+  const { gateway, poll } = useRuntime();
   return useQueries({
     queries: productIds.map((productId) => ({
       queryKey: measureKeys.runs(productId),
@@ -243,7 +244,7 @@ export function useMeasureRunsMany(productIds: number[]) {
         query.state.data?.some((run) =>
           ["queued", "running"].includes(run.status),
         )
-          ? 5000
+          ? poll.measure
           : false,
     })),
   });
