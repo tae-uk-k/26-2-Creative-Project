@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import {
   catalogSchema,
   measureCompareSchema,
+  measureDraftSchema,
   measureRunSchema,
   measureSetSchema,
   jobSchema,
@@ -142,6 +143,13 @@ export function createHttpGateway(client: ApiClient): CommerceGateway {
           { signal },
         )
       ).sets,
+    draftMeasureSet: (productId) =>
+      client.request(
+        `${productPath(productId)}/measure-sets/draft`,
+        measureDraftSchema,
+        // AI 호출을 기다린다(서버 제한 55초 × 최대 2회).
+        { method: "POST", body: {}, timeoutMs: 130_000 },
+      ),
     createMeasureSet: (productId, input) =>
       client.request(
         `${productPath(productId)}/measure-sets`,

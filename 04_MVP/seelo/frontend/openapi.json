@@ -6471,6 +6471,51 @@
         ]
       }
     },
+    "/api/commerce/products/{product_id}/measure-sets/draft": {
+      "post": {
+        "description": "운영자용 AI 질문 초안(C-13). 저장하지 않는다. 운영자가 고쳐 질문 세트로 만든다.",
+        "operationId": "draft_measure_set_api_commerce_products__product_id__measure_sets_draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Draft Measure Set Api Commerce Products  Product Id  Measure Sets Draft Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Measure Set",
+        "tags": [
+          "쇼핑몰"
+        ]
+      }
+    },
     "/api/commerce/products/{product_id}/plans": {
       "get": {
         "operationId": "plans_api_commerce_products__product_id__plans_get",

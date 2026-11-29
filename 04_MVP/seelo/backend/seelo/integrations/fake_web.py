@@ -282,6 +282,28 @@ def demo_fact_order(prompt: str) -> BaseModel:
     return FactOrder(fact_keys=list(dict.fromkeys(fact["key"] for fact in facts)) or ["material"])
 
 
+def demo_measure_draft(prompt: str) -> BaseModel:
+    """쇼핑몰 자연 발견 질문 초안. 프롬프트 마지막 줄 JSON의 사실로 조건 질문을 만들고 일반 질문을 붙인다.
+
+    상품명은 쓰지 않는다(서버 검사와 같은 규칙).
+    """
+    from seelo.schemas.commerce import DraftQuery, MeasureDraft
+
+    facts = json.loads(prompt.rsplit("\n", 1)[-1]).get("facts", [])
+    made = [
+        DraftQuery(
+            family="condition", question=f"{fact['kind']} 조건이 '{fact['value'][:40]}'인 제품을 찾고 있어."
+        )
+        for fact in facts[:2]
+    ]
+    made += [
+        DraftQuery(family="situation", question="처음 사는 사람이 쓰기 좋은 제품을 추천받고 싶어."),
+        DraftQuery(family="compare", question="선물용으로 고르기 좋은 제품을 찾고 있어."),
+        DraftQuery(family="need", question="매일 부담 없이 쓰기 좋은 제품을 찾고 있어."),
+    ]
+    return MeasureDraft(queries=made[:4])
+
+
 DEFAULT_STRUCTURED: dict[str, Callable[[str], BaseModel]] = {
     "WebsiteExtractOut": lambda prompt: demo_website_extract(),
     "GeneratedQuestionsOut": demo_questions,
@@ -291,6 +313,7 @@ DEFAULT_STRUCTURED: dict[str, Callable[[str], BaseModel]] = {
     "FactNeeds": demo_fact_needs,
     "FactExtraction": demo_fact_extraction,
     "FactOrder": demo_fact_order,
+    "MeasureDraft": demo_measure_draft,
 }
 
 # 가짜 웹 검색 답변(17 1장): 질문마다 정해진 답변을 돌려 쓴다. 10번 중 3번은 데모식당이 2위

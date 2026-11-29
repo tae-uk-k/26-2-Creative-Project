@@ -42,6 +42,20 @@ async def product_summaries(db: AsyncSession, product_ids: list[int]) -> dict[in
         job.product_id: job
         for job in await db.scalars(select(CommerceJob).where(CommerceJob.id.in_(latest_prepare)))
     }
+    # 정비 전 진단 준비 작업(질문 생성·회차 등록). 회차가 생기기 전에도 '측정 준비 중'을 보여 준다.
+    latest_baseline = (
+        select(func.max(CommerceJob.id))
+        .where(
+            CommerceJob.product_id.in_(product_ids),
+            CommerceJob.kind == "measure",
+            CommerceJob.dedupe_key.like("baseline:%"),
+        )
+        .group_by(CommerceJob.product_id)
+    )
+    setups = {
+        job.product_id: job
+        for job in await db.scalars(select(CommerceJob).where(CommerceJob.id.in_(latest_baseline)))
+    }
     runs: dict[int, list[CommerceMeasureRun]] = {}
     for run in await db.scalars(
         select(CommerceMeasureRun)
@@ -53,6 +67,7 @@ async def product_summaries(db: AsyncSession, product_ids: list[int]) -> dict[in
     for product_id in product_ids:
         plan = plans.get(product_id)
         job = prepares.get(product_id)
+        setup = setups.get(product_id)
         measured = runs.get(product_id, [])
         finished = [run for run in measured if run.status in FINISHED_RUNS]
         baselines = {_condition_key(run) for run in finished if run.plan_id is None}
@@ -73,6 +88,9 @@ async def product_summaries(db: AsyncSession, product_ids: list[int]) -> dict[in
                 "followUp": any(
                     run.plan_id is not None and _condition_key(run) in baselines for run in finished
                 ),
+                "setup": {"status": setup.status, "stale": is_stale(setup), "errorCode": setup.error_code}
+                if setup
+                else None,
             },
         }
     return result

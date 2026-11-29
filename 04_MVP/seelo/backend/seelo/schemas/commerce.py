@@ -168,6 +168,17 @@ class MeasureSetCreate(CommerceInput):
     target_urls: list[str] = Field(default_factory=list, max_length=5)
 
 
+class DraftQuery(CommerceInput):
+    family: Literal["category", "need", "condition", "situation", "compare"]
+    question: str = Field(min_length=5, max_length=200)
+
+
+class MeasureDraft(CommerceInput):
+    """AI가 만든 자연 발견 질문 초안. 서버가 대상 이름·주소가 든 질문을 다시 걸러 낸다."""
+
+    queries: list[DraftQuery] = Field(min_length=1, max_length=6)
+
+
 class MeasureRunCreate(CommerceInput):
     label: str = Field(min_length=1, max_length=20, pattern=r"^[A-Za-z0-9_-]+$")
     provider: Literal["openai", "gemini"]

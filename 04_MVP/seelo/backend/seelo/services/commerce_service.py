@@ -482,7 +482,7 @@ async def request_collect(db: AsyncSession, user: User, shop_id: int, product_no
         return "job", commerce_jobs.job_view(job)
     # 같은 트랜잭션이 이미 잡은 행 잠금은 collect가 다시 잡아도 막히지 않는다.
     view = await collect(db, user, shop_id, product_no)
-    await auto_prepare(db, user, await owned_shop(db, user, shop_id, lock=False), view["id"])
+    await commerce_jobs.after_collect(db, user, await owned_shop(db, user, shop_id, lock=False), view["id"])
     return "product", view
 
 

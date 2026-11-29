@@ -697,6 +697,35 @@ export function createDemoGateway(
     // 시연 모드는 AI를 호출하지 않는다. 측정은 모두 무효(호출 없음)로 남겨 노출 0과 구분한다.
     measureSets: async (productId) =>
       copy(measureSets.filter((value) => value.productId === productId)),
+    // 시연 모드는 AI를 호출하지 않는다. 고정된 자연 발견 질문 초안을 돌려준다.
+    draftMeasureSet: async (productId) => {
+      const product = [...data.values()].find(
+        (value) => value.product.id === productId,
+      )?.product;
+      if (!product) missing();
+      return {
+        name: "정비 전 자동 진단",
+        queries: [
+          {
+            id: "A01",
+            family: "condition",
+            question: "보온·보냉이 오래가는 텀블러를 찾고 있어.",
+          },
+          {
+            id: "A02",
+            family: "situation",
+            question: "출근길 차량 컵홀더에 들어가는 텀블러를 찾고 있어.",
+          },
+          {
+            id: "A03",
+            family: "compare",
+            question: "세척하기 쉬운 텀블러를 고르고 싶어.",
+          },
+        ],
+        targetNames: [product!.name],
+        targetUrls: [],
+      };
+    },
     createMeasureSet: async (productId, input) => {
       const product = [...data.values()].find(
         (value) => value.product.id === productId,

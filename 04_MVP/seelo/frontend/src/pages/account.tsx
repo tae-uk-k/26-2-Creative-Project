@@ -121,7 +121,7 @@ export function AccountPage() {
             </Panel>
           )}
           {/* 로그아웃은 보조 버튼, 탈퇴는 맨 아래 흐린 글자 버튼. 자주 누르지 않는 일을 앞에 두지 않는다. */}
-          {runtime.mode === "api" && (
+          {runtime.mode !== "demo" && (
             <Button
               variant="secondary"
               block

@@ -278,6 +278,8 @@ export const productSchema = z.object({
   collectedAt: date,
   fieldSupport: fieldSupportSchema,
   prepareJob: z.lazy(() => jobSchema.nullable()).optional(),
+  // 정비 전 AI 답변 진단 준비 작업(질문 생성·회차 등록). 회차가 생기기 전의 '측정 준비 중'에 쓴다.
+  baselineJob: z.lazy(() => jobSchema.nullable()).optional(),
   automaticWritesEnabled: z.boolean().optional(),
   // 상품 목록에서만 오는 진행 요약. 다음 할 일을 고르는 데 쓴다.
   summary: z
@@ -292,6 +294,15 @@ export const productSchema = z.object({
         latestStatus: z.string().nullable(),
         baseline: z.boolean(),
         followUp: z.boolean(),
+        // 정비 전 진단 준비 작업. 자동 진단 대상이 아니면 null이다.
+        setup: z
+          .object({
+            status: z.string(),
+            stale: z.boolean(),
+            errorCode: z.string().nullable(),
+          })
+          .nullable()
+          .optional(),
       }),
     })
     .nullable()
@@ -506,6 +517,14 @@ export type MeasureSetInput = {
   targetNames?: string[];
   targetUrls?: string[];
 };
+// 운영자용 AI 질문 초안. 서버는 저장하지 않는다. 운영자가 고쳐 질문 세트로 만든다.
+export const measureDraftSchema = z.object({
+  name: z.string(),
+  queries: z.array(measureQuerySchema),
+  targetNames: z.array(z.string()),
+  targetUrls: z.array(z.string()),
+});
+export type MeasureDraft = z.infer<typeof measureDraftSchema>;
 export type MeasureRunInput = {
   label: string;
   provider: "openai" | "gemini";
@@ -588,6 +607,8 @@ export interface CommerceGateway {
   ): Promise<OperatorShopPage>;
   operatorTasks(signal?: AbortSignal): Promise<OperatorTask[]>;
   measureSets(productId: number, signal?: AbortSignal): Promise<MeasureSet[]>;
+  // 운영자 전용. 상품 사실로 자연 발견 질문 초안을 만든다(저장하지 않음).
+  draftMeasureSet(productId: number): Promise<MeasureDraft>;
   createMeasureSet(
     productId: number,
     input: MeasureSetInput,

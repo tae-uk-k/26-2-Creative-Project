@@ -139,7 +139,10 @@ async def enqueue(
     except IntegrityError as error:
         raise AppError("INVALID_STATE", {"reason": "job_in_progress"}) from error
     browser = kind in BROWSER_KINDS
-    if kind == "measure":
+    if kind == "measure" and job.input.get("stage") == "baseline":
+        # 정비 전 진단 준비(질문 생성·회차 등록)는 plan 큐에서 돈다. 측정 호출은 회차마다 AI 큐로 넘긴다.
+        task, lock = commerce_ai_job, f"commerce-baseline:{product_id}"
+    elif kind == "measure":
         # 측정은 공급자별 AI 큐에서 돈다. 기존 측정 워커의 동시 실행 한도를 그대로 쓴다.
         task = commerce_measure_openai if job.input.get("provider") == "openai" else commerce_measure_gemini
         lock = f"commerce-measure:{job.input.get('runId')}"
@@ -178,6 +181,10 @@ async def _execute(db: AsyncSession, job: CommerceJob, user: User) -> dict:
         return await service.catalog(db, user, job.shop_id, job.input)
     if job.kind == "prepare":
         return await service.prepare(db, user, job.product_id, job.input)
+    if job.kind == "measure" and job.input.get("stage") == "baseline":
+        from seelo.services import commerce_baseline
+
+        return await commerce_baseline.setup(db, user, job.product_id)
     if job.kind == "measure":
         from seelo.services import commerce_measure
 
@@ -235,8 +242,24 @@ async def run(job_id: int) -> None:
         await db.commit()
         log.info("commerce_job_done", job_id=job_id, kind=job.kind, status=job.status, reason=reason)
         if collected and user is not None:
-            from seelo.services.commerce_service import auto_prepare
+            await after_collect(db, user, await db.get(CommerceShop, job.shop_id), result["productId"])
 
-            # 수집 다음 단계(AI 조사·필요 정보 판단·정비안)를 자동으로 이어 간다.
-            shop = await db.get(CommerceShop, job.shop_id)
-            await auto_prepare(db, user, shop, result["productId"])
+
+async def after_collect(db: AsyncSession, user: User, shop: CommerceShop, product_id: int) -> None:
+    """수집 다음 단계를 자동으로 이어 간다: 정비 전 AI 답변 진단 준비와 AI 조사·필요 정보 판단·정비안.
+
+    진단 준비를 먼저 등록해 정비안보다 기준선 측정이 늦어지지 않게 한다. 한쪽 실패가 다른 쪽을 막지 않는다.
+    """
+    from seelo.services.commerce_baseline import auto_measure
+    from seelo.services.commerce_service import auto_prepare
+
+    user_id, shop_id = user.id, shop.id
+    for step in (auto_measure, auto_prepare):
+        try:
+            await step(db, user, shop, product_id)
+        except Exception as error:  # 수집 결과는 이미 저장했다. 다음 단계 등록 실패만 기록한다.
+            log.exception("commerce_after_collect_failed", step=step.__name__, error=type(error).__name__)
+            await db.rollback()
+            # 되돌리면 세션의 객체가 만료된다. 다음 단계 전에 다시 읽는다.
+            user = await db.get(User, user_id, populate_existing=True)
+            shop = await db.get(CommerceShop, shop_id, populate_existing=True)

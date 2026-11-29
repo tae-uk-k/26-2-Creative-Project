@@ -1,0 +1,46 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { AppRoutes } from "../src/app/router";
+import { createRuntime, RuntimeProvider } from "../src/app/runtime";
+import {
+  createVideoBackend,
+  resetVideoDemo,
+} from "../src/commerce/video-gateway";
+
+afterEach(() => {
+  cleanup();
+  resetVideoDemo();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+const slow = { timeout: 4000 };
+
+describe("영상 시연 화면", () => {
+  it("로그인 화면에서 시연 계정으로 들어가고 시연 띠를 보이지 않는다", async () => {
+    render(
+      <RuntimeProvider runtime={createRuntime("video", createVideoBackend())}>
+        <MemoryRouter initialEntries={["/home"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </RuntimeProvider>,
+    );
+    fireEvent.change(await screen.findByLabelText("이메일", {}, slow), {
+      target: { value: "owner@nurigyeol.kr" },
+    });
+    fireEvent.change(screen.getByLabelText("비밀번호"), {
+      target: { value: "nuri2026!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "로그인" }));
+    expect(
+      await screen.findByRole("heading", { name: "오늘 할 일" }, slow),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText("질문 2개에 답해 주세요", {}, slow),
+    ).toBeTruthy();
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /owner@nurigyeol.kr/ }),
+    ).toBeTruthy();
+  }, 10_000);
+});
