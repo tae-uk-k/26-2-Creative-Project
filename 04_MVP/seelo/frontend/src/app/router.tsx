@@ -28,6 +28,7 @@ import {
   VerifyPage,
 } from "../pages/auth";
 import { AccountPage } from "../pages/account";
+import { DiagnosisPage } from "../pages/diagnosis";
 import { ExposurePage } from "../pages/exposure";
 import { HomePage } from "../pages/home";
 import { LandingPage } from "../pages/landing/Landing";
@@ -181,6 +182,7 @@ export function AppRoutes() {
       />
       <Route path="signup/terms" element={authPage(<PendingSignupPage />)} />
       <Route path="terms" element={<TermsPage />} />
+      <Route path="diagnosis" element={<DiagnosisPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route element={<SessionGuard />}>
         <Route element={<ShellLayout />}>

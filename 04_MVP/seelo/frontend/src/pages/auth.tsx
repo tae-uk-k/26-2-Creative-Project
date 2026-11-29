@@ -215,7 +215,15 @@ export function LoginPage() {
         </Button>
       </form>
       <div className={styles.links}>
-        <TextLink to="/signup">가입</TextLink>
+        <TextLink
+          to={
+            params.get("returnTo")
+              ? `/signup?returnTo=${encodeURIComponent(params.get("returnTo")!)}`
+              : "/signup"
+          }
+        >
+          가입
+        </TextLink>
         <TextLink to="/password/forgot">비밀번호 재설정</TextLink>
       </div>
     </AuthLayout>
@@ -225,10 +233,14 @@ export function SignupPage() {
   const { auth } = useRuntime();
   const [params] = useSearchParams();
   const signup = useMutation({ mutationFn: auth.signup });
+  const returnTo = params.get("returnTo");
+  // 이메일 가입도 같은 브라우저에서 인증하면 원래 가려던 곳(예: 무료 진단 뒤 스토어 연결)으로 잇는다.
+  const fromDiagnosis = safeReturnTo(returnTo).includes("from=diagnosis");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (signup.isPending) return;
     const value = formValues(event.currentTarget);
+    if (returnTo) rememberOAuthReturn(returnTo);
     signup.mutate({
       ...value,
       agreeTerms: value.agreeTerms === "on",
@@ -244,9 +256,13 @@ export function SignupPage() {
   return (
     <AuthLayout
       title="가입"
-      subtitle="스토어를 연결하고 상품 정비를 시작하세요."
+      subtitle={
+        fromDiagnosis
+          ? "가입하고 스토어를 연결하면 AI 답변 진단을 시작해요."
+          : "스토어를 연결하고 상품 정비를 시작하세요."
+      }
     >
-      <SocialButtons intent="signup" returnTo={params.get("returnTo")} />
+      <SocialButtons intent="signup" returnTo={returnTo} />
       <div className={styles.divider}>또는 이메일로</div>
       <form className={styles.form} onSubmit={submit}>
         <TextField
@@ -264,7 +280,15 @@ export function SignupPage() {
         </Button>
       </form>
       <div className={styles.links}>
-        <TextLink to="/login">로그인</TextLink>
+        <TextLink
+          to={
+            returnTo
+              ? `/login?returnTo=${encodeURIComponent(returnTo)}`
+              : "/login"
+          }
+        >
+          로그인
+        </TextLink>
       </div>
     </AuthLayout>
   );
@@ -334,7 +358,8 @@ export function VerifyPage() {
     mutationFn: () => runtime.auth.verify(token),
     onSuccess: async ({ user }) => {
       await acceptSession(runtime, user);
-      navigate("/home", { replace: true });
+      // 같은 브라우저에서 가입했다면 가입 전에 가려던 곳으로 간다. 없으면 홈이다.
+      navigate(consumeOAuthReturn(), { replace: true });
     },
   });
   // 링크 방문만으로 토큰을 소비하지 않는다.

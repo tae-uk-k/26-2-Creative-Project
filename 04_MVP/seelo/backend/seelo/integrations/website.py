@@ -73,14 +73,18 @@ class HttpWebsiteFetcher:
 
     # --- robots.txt -----------------------------------------------------------------
 
-    async def robots_allows(self, url: str) -> RobotsResult:
+    async def robots_text(self, url: str) -> tuple[str, str | None]:
+        """(reason, robots.txt 원문). 원문은 reason이 ok일 때만 있다.
+
+        reason: ok | blocked_host | robots_unavailable | robots_error | robots_5xx | robots_4xx
+        """
         parts = urlsplit(url)
         robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
         try:
             async with asyncio.timeout(ROBOTS_TIMEOUT_S), self._client(ROBOTS_TIMEOUT_S) as c:
                 for _ in range(ROBOTS_MAX_REDIRECTS + 1):
                     if not await self._public(robots_url):
-                        return RobotsResult(False, "blocked_host")
+                        return "blocked_host", None
                     async with c.stream("GET", robots_url) as resp:
                         if resp.is_redirect:
                             robots_url = urljoin(robots_url, resp.headers["location"])
@@ -93,15 +97,23 @@ class HttpWebsiteFetcher:
                         )
                     break
                 else:  # 리디렉션이 5번을 넘으면 robots.txt가 없는 것으로 본다(RFC 9309 2.3.1.2)
-                    return RobotsResult(True, "robots_unavailable")
+                    return "robots_unavailable", None
         except (TimeoutError, httpx.HTTPError):
-            return RobotsResult(False, "robots_error")
+            return "robots_error", None
         if status >= 500:
-            return RobotsResult(False, "robots_5xx")
+            return "robots_5xx", None
         if status >= 400:
-            return RobotsResult(True, "robots_4xx")
+            return "robots_4xx", None
+        return "ok", body.decode("utf-8", errors="replace")
+
+    async def robots_allows(self, url: str) -> RobotsResult:
+        reason, text = await self.robots_text(url)
+        if reason in ("robots_unavailable", "robots_4xx"):
+            return RobotsResult(True, reason)
+        if text is None:  # blocked_host·robots_error·robots_5xx는 모두 금지로 본다
+            return RobotsResult(False, reason)
         parser = RobotFileParser()
-        parser.parse(body.decode("utf-8", errors="replace").splitlines())
+        parser.parse(text.splitlines())
         allowed = parser.can_fetch(ROBOTS_AGENT, url)
         return RobotsResult(allowed, "ok" if allowed else "disallowed")
 

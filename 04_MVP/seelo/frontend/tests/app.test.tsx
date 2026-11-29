@@ -96,12 +96,90 @@ describe("화면 통합", () => {
       "ChatGPT가 Zara의 외부 링크 유입 트래픽의 16%를 만들어내고 있습니다.",
     );
     expect(within(cases).getAllByRole("link")).toHaveLength(2);
-    // 시안의 히어로처럼 무료 진단 버튼이 준비 중 안내를 연다.
-    const diagnosis = screen.getByRole("button", { name: "무료 진단받기" });
-    expect(diagnosis.getAttribute("popovertarget")).toBe("diagnosis-notice");
-    expect(document.getElementById("diagnosis-notice")?.textContent).toBe(
-      "무료 진단은 준비 중이에요.",
+    // 무료 진단받기는 가입 없이 쓰는 무료 GEO 점검으로 간다.
+    fireEvent.click(screen.getByRole("link", { name: "무료 진단받기" }));
+    await screen.findByRole("heading", {
+      name: "AI가 내 상품을 읽을 수 있을까요?",
+    });
+  });
+  it("로그인 전 무료 진단은 점수를 보여 준 뒤 가입으로 이어진다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, null);
+    const sample = await createRuntime("demo").geoCheck.check(
+      "abc.cafe24.com/product/a/1/",
     );
+    runtime.geoCheck.check = vi.fn().mockResolvedValue(sample);
+    mount("/diagnosis", runtime);
+    change("상품 페이지 주소", "abc.cafe24.com/product/a/1/");
+    fireEvent.click(screen.getByRole("button", { name: "무료 진단하기" }));
+    const score = await screen.findByRole("region", { name: "진단 점수" });
+    expect(score.textContent).toContain("42");
+    expect(score.textContent).toContain("AI가 읽기 어려운 상태예요");
+    const items = screen.getByRole("list", { name: "항목별 결과" });
+    expect(within(items).getAllByRole("listitem")).toHaveLength(5);
+    expect(items.textContent).toContain("이미지 14장");
+    expect(runtime.geoCheck.check).toHaveBeenCalledWith(
+      "abc.cafe24.com/product/a/1/",
+    );
+    // 결과가 끝나면 가입을 권한다. 가입 뒤에는 진단한 스토어로 스토어 연결을 연다.
+    fireEvent.click(
+      screen.getByRole("link", { name: "가입하고 AI 답변 진단 받기" }),
+    );
+    await screen.findByText(
+      "가입하고 스토어를 연결하면 AI 답변 진단을 시작해요.",
+    );
+    const next = `/stores/new?from=diagnosis&storeUrl=${encodeURIComponent("https://abc.cafe24.com")}`;
+    expect(
+      screen.getByRole("link", { name: "로그인" }).getAttribute("href"),
+    ).toBe(`/login?returnTo=${encodeURIComponent(next)}`);
+  });
+  it("스마트스토어는 AI 수집기 접근만 보여 주고 본문 점수는 가입 후로 안내한다", async () => {
+    mount("/diagnosis");
+    change(
+      "상품 페이지 주소",
+      "https://smartstore.naver.com/mystore/products/1",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "무료 진단하기" }));
+    const score = await screen.findByRole("region", { name: "진단 점수" });
+    expect(score.textContent).toContain("본문 점수는 가입 후 확인할 수 있어요");
+    const items = screen.getByRole("list", { name: "항목별 결과" });
+    expect(within(items).getAllByText("확인 못함")).toHaveLength(4);
+  });
+  it("같은 브라우저에서 이메일 인증을 마치면 가입 전에 가려던 스토어 연결로 간다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, null);
+    runtime.auth.verify = vi.fn().mockResolvedValue({ user: demoUsers.seller });
+    runtime.gateway.stores = vi.fn().mockResolvedValue([]);
+    sessionStorage.setItem(
+      "seelo-oauth-return",
+      "/stores/new?from=diagnosis&storeUrl=https%3A%2F%2Fabc.cafe24.com",
+    );
+    mount("/verify-email/token", runtime);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "이메일 인증 완료" }),
+    );
+    await screen.findByText("AI 답변 진단은 스토어 연결부터 시작해요");
+    expect(
+      (screen.getByLabelText("스토어 주소") as HTMLInputElement).value,
+    ).toBe("https://abc.cafe24.com");
+    expect(sessionStorage.getItem("seelo-oauth-return")).toBeNull();
+  });
+  it("로그인한 사용자는 무료 진단 뒤 바로 스토어 연결로 간다", async () => {
+    mount("/diagnosis");
+    change("상품 페이지 주소", "abc.cafe24.com/product/a/1/");
+    fireEvent.click(screen.getByRole("button", { name: "무료 진단하기" }));
+    fireEvent.click(
+      await screen.findByRole("link", {
+        name: "스토어 연결하고 AI 답변 진단 받기",
+      }),
+    );
+    await screen.findByRole("heading", { name: "스토어 연결" });
+    expect(
+      screen.getByText("AI 답변 진단은 스토어 연결부터 시작해요"),
+    ).toBeDefined();
+    expect(
+      (screen.getByLabelText("스토어 주소") as HTMLInputElement).value,
+    ).toBe("https://abc.cafe24.com");
   });
   it("홈은 스토어 위임·보고서 같은 할 일을 카드로 모은다", async () => {
     mount("/home");

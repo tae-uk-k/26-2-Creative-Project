@@ -12,6 +12,7 @@ import {
   passwordChangeSchema,
   type AccountApi,
 } from "../api/account";
+import { createGeoCheckApi, demoGeoCheckApi } from "../api/geoCheck";
 import { createDemoGateway } from "../commerce/demo-gateway";
 import { createHttpGateway } from "../commerce/http-gateway";
 
@@ -47,6 +48,7 @@ export function createRuntime(mode: "api" | "demo") {
     queryClient,
     auth: createAuthApi(client),
     account: mode === "demo" ? demoAccountApi() : createAccountApi(client),
+    geoCheck: mode === "demo" ? demoGeoCheckApi() : createGeoCheckApi(client),
     gateway:
       mode === "demo"
         ? createDemoGateway(() =>

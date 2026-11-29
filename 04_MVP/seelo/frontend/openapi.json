@@ -1631,6 +1631,144 @@
         "title": "FixStep",
         "type": "object"
       },
+      "GeoCheckIn": {
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 4,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "GeoCheckIn",
+        "type": "object"
+      },
+      "GeoCheckItem": {
+        "properties": {
+          "key": {
+            "enum": [
+              "access",
+              "text",
+              "schema",
+              "facts",
+              "meta"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "partial",
+              "fail",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "points",
+          "max",
+          "status",
+          "message"
+        ],
+        "title": "GeoCheckItem",
+        "type": "object"
+      },
+      "GeoCheckOut": {
+        "properties": {
+          "grade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GeoCheckItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "platform": {
+            "enum": [
+              "smartstore",
+              "cafe24",
+              "other"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "storeUrl": {
+            "title": "Storeurl",
+            "type": "string"
+          },
+          "unreadReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unreadreason"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "platform",
+          "score",
+          "grade",
+          "items",
+          "unreadReason",
+          "storeUrl"
+        ],
+        "title": "GeoCheckOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7515,6 +7653,47 @@
         "summary": "Retry Remeasure",
         "tags": [
           "fix"
+        ]
+      }
+    },
+    "/api/geo-check": {
+      "post": {
+        "operationId": "run_api_geo_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeoCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeoCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run",
+        "tags": [
+          "무료 진단"
         ]
       }
     },
