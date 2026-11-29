@@ -20,6 +20,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | 서버 세션 이전 | 담당자는 PC에서 `scripts/commerce_browser_login.py`로 로그인한 뒤 `scripts/commerce_browser_session.py export`로 내보내고, 서버 worker에서 `import`한다. 플랫폼 도메인 쿠키만 옮기고 값은 출력하지 않는다. 평문 파일은 가져온 뒤 지운다. |
 | 고객·운영자 역할 | 승인은 스토어 소유자만 한다. 운영자는 `approvedBy`가 소유자인 정비안만 저장·복구한다. `/operator/shops`·`/operator/tasks`는 관리자 전용 조회다. |
 | 위임 스토어 식별 | 운영자가 위임 확인 때 `storeName`·`storeId`를 기록한다. 실행기는 화면 값과 정확히 대조한다. 설정한 경우에만 위임 목록에서 정확히 같은 1곳으로 전환하고, 0곳·2곳 이상이면 멈춘다. 카페24는 최종 화면 주소의 쇼핑몰 번호도 대조한다. |
+| 무료 GEO 점검 | `POST /api/geo-check`(로그인 불필요, IP마다 분당 5번). 상품 페이지 한 장과 robots.txt만 읽어 AI 수집기 접근·읽을 수 있는 글·구조화 데이터·핵심 상품 정보·메타 정보를 100점으로 매긴다. AI API는 부르지 않는다. 내부망 주소는 거부하고(`GEO_CHECK_URL`), robots.txt가 SeeloBot을 막으면 본문을 읽지 않는다. 스마트스토어는 robots.txt가 구글 외 수집기를 막아 접근 항목만 본다. 결과는 저장하지 않는다(`seelo/domain/geo_check.py`, `seelo/services/geo_check.py`). |
 | 플랫폼 상품 목록 | `POST/GET /shops/{id}/catalog`. 몰별 설정의 `catalog`가 있어야 한다. 기본 설정에는 실제 화면 확인 전이라 넣지 않았다. |
 | AI 기본 흐름 | 수집이 끝나면 `prepare` 작업이 자료 조사(본문 속 공개 링크 포함) → 필요한 사실 판단 → 정비안 생성을 이어 간다. 확인하지 못한 필수 사실만 묻는다. 식품 사실 키(원재료·영양성분·섭취·알레르기·원산지·보관·제조원)를 추가했다. 함량·섭취량은 숫자+단위가 출처 인용문에 있어야 저장한다. 효능·인증·후기 키는 없다. 웹 검색 자료 발견은 `COMMERCE_WEB_DISCOVERY=true`일 때만 쓴다. |
 | 정비안 상세 영역 | `commerce.facts_section`. 요약 문단 → 상품 사양 → 사용·보관·주의 → 자주 묻는 질문(판매자 답변만) 순서다. 사실마다 출처를 붙이고, 기존 본문에서 읽은 사실은 `판매자 상품 정보`로 표시한다. 카페24는 `dl`·`cite`와 외부 자료 인용문 접힘 영역(`details`)을 쓴다. `COMMERCE_JSON_LD=true`이면 같은 값의 보조 JSON-LD도 넣는다. 스마트스토어는 실계정 저장을 확인한 `h2`·`h3`·`p`만 쓴다. SEO 제목·설명·키워드·간략 설명은 칸별 길이 규칙으로 만들고 기존 값은 덮어쓰지 않는다. |

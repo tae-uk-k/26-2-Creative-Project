@@ -23,6 +23,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "COMMERCE_AI_UNAVAILABLE": (503, "로컬 AI 연결과 모델 설정을 확인해 주세요"),
     "COMMERCE_OAUTH_INVALID": (400, "연결 요청이 만료됐거나 일치하지 않아요. 다시 연결해 주세요"),
     "VALIDATION_ERROR": (422, "입력값을 확인해 주세요"),
+    "GEO_CHECK_URL": (422, "인터넷에 공개된 상품 페이지 주소를 넣어 주세요"),
     "EMAIL_TAKEN": (409, "이 이메일은 {provider}로 가입되어 있어요"),
     "INVALID_CREDENTIALS": (401, "이메일 또는 비밀번호가 맞지 않아요"),
     "ACCOUNT_LOCKED": (423, "로그인을 5번 잘못해서 10분 동안 로그인할 수 없어요"),

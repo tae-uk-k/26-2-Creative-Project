@@ -7,7 +7,7 @@ from seelo.errors import AppError
 from seelo.timeutil import now_utc
 
 # 키 이름과 분당 한도(05 10장)
-LIMITS = {"signup": 5, "pwreset": 5, "resend": 5, "identify": 10}
+LIMITS = {"signup": 5, "pwreset": 5, "resend": 5, "identify": 10, "geo_check": 5}
 
 _HIT_SQL = text(
     """

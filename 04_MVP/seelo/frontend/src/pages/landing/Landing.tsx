@@ -5,7 +5,7 @@ import dark from "./landing-dark.css?inline";
 import extra from "./landing-app.css?inline";
 
 // 랜딩 시안(05_발표자료/결과물/seelo_쇼핑몰_랜딩_새시안_20261125/dark.html)을 그대로 옮긴다.
-// 히어로의 `무료 진단받기`도 시안처럼 준비 중 안내만 띄운다.
+// 히어로의 `무료 진단받기`는 무료 GEO 점검(/diagnosis)으로 간다.
 // 시안 스타일은 전역 선택자를 쓰므로 이 화면이 열려 있을 때만 붙인다.
 function useLandingStyle() {
   useLayoutEffect(() => {
@@ -97,23 +97,11 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
                 <a className="button hero-action-secondary" href="#workflow">
                   이용 과정 보기
                 </a>
-                {/* 시안과 같다. 진단 기능이 생기기 전까지는 준비 중 안내만 띄운다. */}
-                <button
-                  className="button hero-action-primary"
-                  type="button"
-                  popoverTarget="diagnosis-notice"
-                >
+                {/* 가입 없이 상품 페이지를 코드로 점검한다. 끝나면 가입·스토어 연결로 이어진다. */}
+                <Link className="button hero-action-primary" to="/diagnosis">
                   무료 진단받기
-                </button>
+                </Link>
               </div>
-              <p
-                className="diagnosis-notice"
-                id="diagnosis-notice"
-                popover="auto"
-                role="status"
-              >
-                무료 진단은 준비 중이에요.
-              </p>
             </div>
             <img
               className="dark-hero-art"
@@ -208,6 +196,9 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
           <div className="wrap comparison-layout">
             <div className="detail-copy comparison-copy">
               <h2 id="comparison-title">SEO랑 다른건가요?</h2>
+              <p className="lead comparison-stat">
+                평균 10개 중 8개의 쇼핑몰을 AI가 읽지 못합니다.
+              </p>
               <p className="lead">
                 이제는 검색 엔진 최적화(SEO)를 넘어,
                 <br />
@@ -256,6 +247,44 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               GEO는 AI가 선택한 <strong>&apos;단 하나의 정답&apos;</strong>이
               되는 것입니다.
             </p>
+            {/* GEO 사례. 비교표와 같은 어두운 카드로 둔다. 근거는 02_조사/GEO_성장사례와_랜딩문구근거_20261129.md */}
+            <ul className="geo-cases" aria-label="GEO 사례">
+              <li>
+                <span className="geo-case-name">풀무원 공식몰</span>
+                <strong className="geo-case-figure">7.4배</strong>
+                <p>
+                  AI가 읽기 쉽게 상품 정보를 정리한 뒤 구매 건수가 7.4배
+                  늘었습니다.
+                </p>
+                <small>
+                  <a
+                    href="https://www.inews24.com/view/2008387"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    풀무원 발표 · 적용 전후 4개월 비교 · 2026년 9월
+                  </a>
+                </small>
+              </li>
+              <li>
+                <span className="geo-case-name">ZARA</span>
+                <strong className="geo-case-figure">16%</strong>
+                <p>
+                  ChatGPT가 Zara의 외부 링크 유입 트래픽의 16%를 만들어내고
+                  있습니다.
+                </p>
+                <small>
+                  <a
+                    href="https://www.mckinsey.com/~/media/mckinsey/industries/retail/our%20insights/state%20of%20fashion/2026/the-state-of-fashion-2026.pdf"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    BoF·McKinsey The State of Fashion 2026 · SimilarWeb, 2025년
+                    6~8월
+                  </a>
+                </small>
+              </li>
+            </ul>
           </div>
         </section>
 

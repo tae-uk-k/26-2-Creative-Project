@@ -48,3 +48,63 @@
     display: none;
   }
 }
+/* SEO 비교 구간 아래 GEO 사례. 비교표와 같은 어두운 카드·GEO 열 파란색을 쓴다. */
+.landing .geo-cases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.landing .geo-cases > li {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1.25rem 1.35rem 1.1rem;
+  border: 1px solid #333d4b;
+  border-radius: 1rem;
+  background: #191f28;
+  color: #f2f4f6;
+}
+.landing .geo-case-name {
+  color: #b0b8c1;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.landing .geo-case-figure {
+  color: #90c2ff;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.landing .geo-cases p {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.landing .geo-cases small {
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.landing .geo-cases small a {
+  color: #8b95a1;
+  text-decoration: underline;
+  text-decoration-color: #4e5968;
+  text-underline-offset: 0.2em;
+}
+.landing .geo-cases small a:hover {
+  color: #d1d6db;
+}
+@media (max-width: 38rem) {
+  .landing .geo-cases {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* SEO 비교 구간 제목 아래 문장. 리드 문단보다 살짝 굵게 둔다. */
+.landing .comparison-stat {
+  font-weight: 600;
+}

@@ -172,7 +172,12 @@ function guessPlatform(
 export function StoreNewPage() {
   const add = useAddStore();
   const navigate = useNavigate();
-  const [address, setAddress] = useState("");
+  const [params] = useSearchParams();
+  // 무료 진단 결과에서 들어오면 진단한 스토어 주소를 미리 채우고, AI 답변 진단이 어떻게 이어지는지 알려 준다.
+  const fromDiagnosis = params.get("from") === "diagnosis";
+  const [address, setAddress] = useState(() =>
+    (params.get("storeUrl") ?? "").slice(0, 2048),
+  );
   const [error, setError] = useState<unknown>(null);
   const guess = useMemo(() => guessPlatform(address.trim()), [address]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -202,6 +207,14 @@ export function StoreNewPage() {
       <PageHeader back={{ to: "/stores", label: "스토어" }} title="스토어 연결">
         <Stepper label="스토어 연결 단계" steps={storeSteps} current={0} />
       </PageHeader>
+      {fromDiagnosis && (
+        <div style={{ marginBottom: "1rem" }}>
+          <Notice title="AI 답변 진단은 스토어 연결부터 시작해요">
+            연결을 마치면 seelo가 ChatGPT·Gemini에 질문해 상품이 답변에 나오는지
+            측정해요. 결과는 AI 노출 메뉴에서 볼 수 있어요.
+          </Notice>
+        </div>
+      )}
       <Panel>
         <form onSubmit={submit} style={{ display: "grid", gap: "1.25rem" }}>
           <TextField

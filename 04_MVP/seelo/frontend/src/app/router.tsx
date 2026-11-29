@@ -36,6 +36,7 @@ import {
   AdminMembersPage,
   AdminOverviewPage,
 } from "../pages/admin";
+import { DiagnosisPage } from "../pages/diagnosis";
 import { ExposurePage } from "../pages/exposure";
 import { HomePage } from "../pages/home";
 import { LandingPage } from "../pages/landing/Landing";
@@ -109,10 +110,15 @@ function ShellLayout() {
   );
 }
 // 로그인 전에는 랜딩, 로그인했으면 홈으로 간다. 시연·영상 모드는 발표용으로 랜딩을 그대로 보여 준다.
+// 로그인한 사용자가 주소를 직접 열면 앱으로 보낸다. 머리글 로고로 들어오면 랜딩을 그대로 보여 준다.
 function Root() {
   const { mode } = useRuntime();
   const session = useSession();
-  if (mode === "api" && session.data) return <Navigate to="/home" replace />;
+  const location = useLocation();
+  const fromLogo =
+    (location.state as { landing?: boolean } | null)?.landing === true;
+  if (mode === "api" && session.data && !fromLogo)
+    return <Navigate to="/home" replace />;
   return <LandingPage signedIn={Boolean(session.data)} />;
 }
 // 영상 시연을 처음 상태로 돌린다. 자료·로그인을 지우고 소개 화면으로 간다.
@@ -228,6 +234,7 @@ export function AppRoutes() {
         </>
       )}
       <Route path="terms" element={<TermsPage />} />
+      <Route path="diagnosis" element={<DiagnosisPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route element={<SessionGuard />}>
         <Route element={<ShellLayout />}>

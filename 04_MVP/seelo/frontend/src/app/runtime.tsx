@@ -13,6 +13,7 @@ import {
   type AccountApi,
 } from "../api/account";
 import { createAdminApi, createDemoAdminApi } from "../api/admin";
+import { createGeoCheckApi, demoGeoCheckApi } from "../api/geoCheck";
 import { createDemoGateway } from "../commerce/demo-gateway";
 import { createHttpGateway } from "../commerce/http-gateway";
 import type { VideoBackend } from "../commerce/video-gateway";
@@ -67,6 +68,8 @@ export function createRuntime(
         : (video?.account ?? createAccountApi(client)),
     // 통합 관리. 시연·영상 모드는 메모리 자료로 화면만 보여 준다.
     admin: mode === "api" ? createAdminApi(client) : createDemoAdminApi(),
+    // 시연·영상 모드는 서버 없이 고정 진단 결과를 보여 준다.
+    geoCheck: mode === "api" ? createGeoCheckApi(client) : demoGeoCheckApi(),
     gateway:
       mode === "demo"
         ? createDemoGateway(() =>
