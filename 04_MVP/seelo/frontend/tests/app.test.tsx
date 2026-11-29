@@ -312,6 +312,81 @@ describe("화면 통합", () => {
     const chatgpt = await screen.findByRole("region", { name: "ChatGPT 노출" });
     expect(chatgpt.textContent).toContain("+44%p");
   });
+  it("정비 전 진단을 준비하는 상품은 보드와 상품 탭에 준비 중으로 보이고 판매자에게 측정 관리는 없다", async () => {
+    const runtime = createRuntime("demo");
+    const job = (status: "queued" | "failed") => ({
+      id: 900,
+      shopId: 1,
+      productId: 11,
+      planId: null,
+      kind: "measure" as const,
+      status,
+      errorCode: status === "failed" ? "measure_draft_insufficient" : null,
+      result: {},
+      stale: false,
+      createdAt: new Date().toISOString(),
+      startedAt: null,
+      finishedAt: null,
+    });
+    // 수집 직후: 질문을 만드는 준비 작업만 있고 측정 회차는 아직 없다.
+    const products = runtime.gateway.products;
+    runtime.gateway.products = async (...args) => {
+      const page = await products(...args);
+      return {
+        ...page,
+        items: page.items.map((item) =>
+          item.id === 11 && item.summary
+            ? {
+                ...item,
+                summary: {
+                  ...item.summary,
+                  measure: {
+                    ...item.summary.measure,
+                    setup: { status: "queued", stale: false, errorCode: null },
+                  },
+                },
+              }
+            : item,
+        ),
+      };
+    };
+    const workspace = runtime.gateway.workspace;
+    let status: "queued" | "failed" = "queued";
+    runtime.gateway.workspace = async (...args) => {
+      const value = await workspace(...args);
+      return value.product.id === 11
+        ? { ...value, product: { ...value.product, baselineJob: job(status) } }
+        : value;
+    };
+    mount("/exposure", runtime);
+    const list = await screen.findByRole("list", {
+      name: "카페24 시연 스토어 상품별 노출",
+    });
+    const tumbler = within(list)
+      .getAllByRole("link")
+      .find((row) => row.textContent?.includes("시연용 텀블러 500mL"))!;
+    expect(tumbler.textContent).toContain("준비 중");
+    expect(tumbler.textContent).toContain("질문을 만들고 있어요");
+    expect(tumbler.textContent).not.toContain("측정 전");
+    cleanup();
+    mount("/stores/1/products/11?tab=exposure", runtime);
+    await screen.findByText("정비 전 진단을 준비하고 있어요");
+    expect(screen.queryByRole("link", { name: "측정 관리" })).toBeNull();
+    // 준비 실패는 운영자에게만 알린다. 판매자에게는 측정 전으로 보인다.
+    cleanup();
+    status = "failed";
+    runtime.queryClient.clear();
+    mount("/stores/1/products/11?tab=exposure", runtime);
+    await screen.findByText("아직 측정한 결과가 없어요");
+    expect(screen.queryByText(/자동 진단을 준비하지 못했어요/)).toBeNull();
+    cleanup();
+    await asOperator(runtime);
+    mount("/stores/1/products/11?tab=exposure", runtime);
+    await screen.findByText(/정비 전 자동 진단을 준비하지 못했어요/);
+    expect(
+      await screen.findByRole("link", { name: "측정 관리" }),
+    ).toBeDefined();
+  });
   it("상품 화면은 정비와 AI 노출을 탭으로 나누고 측정 관리는 운영자에게만 보인다", async () => {
     mount("/stores/1/products/13?tab=exposure");
     const chatgpt = await screen.findByRole("region", { name: "ChatGPT 노출" });
@@ -400,6 +475,40 @@ describe("화면 통합", () => {
     );
     const compare = await screen.findByRole("table", { name: "전후 비교" });
     expect(compare.textContent).toContain("정상 응답 부족·비교 보류");
+  });
+  it("운영자는 AI 질문 초안을 고쳐 세트로 만들고 같은 반복 수로 다음 회차를 잰다", async () => {
+    mount("/stores/1/products/11/measure", operatorRuntime());
+    // 상품을 읽으면 측정 칸을 다시 그린다. 읽은 뒤에 초안을 받는다.
+    await screen.findByRole("link", { name: /시연용 텀블러 500mL/ });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "AI 질문 초안 만들기" }),
+    );
+    const queries = (await screen.findByDisplayValue(
+      /A01 \| condition \| /,
+    )) as HTMLTextAreaElement;
+    // 초안 질문에는 대상 상품명이 없다. 대상 이름 칸에는 상품명이 들어간다.
+    expect(queries.value).not.toContain("시연용 텀블러");
+    expect(
+      (screen.getByLabelText(/대상 상품명/) as HTMLTextAreaElement).value,
+    ).toBe("시연용 텀블러 500mL");
+    expect((screen.getByLabelText("세트 이름") as HTMLInputElement).value).toBe(
+      "정비 전 자동 진단",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "질문 세트 만들기" }));
+    await screen.findByText("질문 세트: 정비 전 자동 진단 (3문항)");
+    change("반복", "5");
+    fireEvent.click(screen.getByRole("button", { name: "측정 시작" }));
+    const table = await screen.findByRole("table", { name: "측정 회차" });
+    await waitFor(() => expect(table.textContent).toContain("B0"));
+    // 전후 비교는 같은 반복 수끼리만 된다. 다음 회차 칸은 이전 회차의 반복 수로 채운다.
+    await waitFor(() =>
+      expect((screen.getByLabelText("반복") as HTMLInputElement).value).toBe(
+        "5",
+      ),
+    );
+    expect((screen.getByLabelText("회차 이름") as HTMLInputElement).value).toBe(
+      "B1",
+    );
   });
   it("보고서는 정비 전후 비율과 바뀐 내용을 함께 보여 준다", async () => {
     mount("/stores/1/products/13/report");

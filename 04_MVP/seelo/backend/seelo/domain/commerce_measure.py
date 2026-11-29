@@ -45,6 +45,12 @@ def url_key(value: str) -> str | None:
     return f"{host}{path}" + (f"?product_no={number[0]}" if number else "")
 
 
+def mentions_target(text: str, names: list[str], keys: set[str]) -> bool:
+    """정규화한 대상 이름이 들어 있거나 대상 상품 URL을 담았는지 본다."""
+    lowered = normalize(text)
+    return any(name in lowered for name in names) or any(url_key(u) in keys for u in URL.findall(text))
+
+
 def check_set(queries: list[dict], targets: dict) -> None:
     names = [normalize(n) for n in targets.get("names", []) if str(n).strip()]
     keys = {k for k in (url_key(u) for u in targets.get("urls", [])) if k}
@@ -56,10 +62,58 @@ def check_set(queries: list[dict], targets: dict) -> None:
         if not QUERY_ID.fullmatch(qid) or qid in seen or not (5 <= len(text.strip()) <= 500):
             raise AppError("COMMERCE_INVALID", {"reason": "measure_query_invalid", "queryId": qid})
         seen.add(qid)
-        lowered = normalize(text)
         # 자연 발견 질문에는 대상 상품명·상품 URL을 넣지 않는다(정확한 상품명 질문은 별도 진단이다).
-        if any(name in lowered for name in names) or any(url_key(u) in keys for u in URL.findall(text)):
+        if mentions_target(text, names, keys):
             raise AppError("COMMERCE_INVALID", {"reason": "query_contains_target", "queryId": qid})
+
+
+# AI 질문 초안(C-13). 고객이 상품을 모르는 상태에서 묻는 질문만 남긴다.
+DRAFT_MIN, DRAFT_MAX = 3, 5
+# 정비 전 자동 진단의 세트·회차 이름. 운영자 화면은 같은 세트의 다음 회차를 P1로 제안한다.
+AUTO_SET_NAME = "정비 전 자동 진단"
+AUTO_LABEL = "B0"
+
+
+def forbidden_terms(*values: str | None) -> list[str]:
+    """질문에 쓰면 안 되는 이름(상품명·스토어 이름·제조사·모델). 두 글자 미만은 일반 단어와 겹쳐 뺀다."""
+    terms = []
+    for value in values:
+        term = normalize(value or "")
+        if len(term) >= 2 and term not in terms:
+            terms.append(term)
+    return terms
+
+
+def draft_queries(raw: list[dict], terms: list[str], keys: set[str]) -> list[dict]:
+    """AI 초안에서 대상 이름·주소가 든 질문, 너무 짧거나 긴 질문, 같은 질문을 뺀다. ID는 서버가 붙인다."""
+    kept: list[dict] = []
+    seen: set[str] = set()
+    for item in raw:
+        text = " ".join(str(item.get("question", "")).split())
+        key = normalize(text)
+        if (
+            not (5 <= len(text) <= 200)
+            or key in seen
+            or URL.search(text)
+            or mentions_target(text, terms, keys)
+        ):
+            continue
+        seen.add(key)
+        family = str(item.get("family") or "general")
+        kept.append({"id": f"A{len(kept) + 1:02d}", "family": family, "question": text})
+        if len(kept) == DRAFT_MAX:
+            break
+    return kept
+
+
+def default_target_urls(platform: str, mall_id: str, shop_no: int, product_no: str) -> list[str]:
+    """판정용 공개 상품 주소. 카페24 기본 쇼핑몰만 주소 형식이 정해져 있다.
+
+    스마트스토어 공개 주소는 원상품번호가 아닌 채널 상품번호를 써서 만들 수 없다. 이름으로만 판정한다.
+    """
+    if platform == "cafe24" and shop_no == 1:
+        return [f"https://{mall_id}.cafe24.com/product/detail.html?product_no={product_no}"]
+    return []
 
 
 def list_items(text: str) -> list[str]:

@@ -1,7 +1,7 @@
-import { type FormEvent } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { FileText, Play, Plus } from "lucide-react";
+import { FileText, Play, Plus, Sparkles } from "lucide-react";
 import {
   measureKeys,
   useMeasureRuns,
@@ -9,7 +9,13 @@ import {
   useWorkspace,
 } from "../app/commerce";
 import { useRuntime, useSession } from "../app/runtime";
-import type { MeasureRun, MeasureSet } from "../commerce/schemas";
+import { preparing } from "../commerce/exposure";
+import type {
+  Job,
+  MeasureDraft,
+  MeasureRun,
+  MeasureSet,
+} from "../commerce/schemas";
 import { Button } from "../ui/Button";
 import { Badge, Chip, EmptyState, Notice, Panel } from "../ui/Display";
 import { Select, TextArea, TextField } from "../ui/Field";
@@ -68,25 +74,56 @@ export function MeasurePage() {
           productId={ids.productId}
           back={back}
           productName={workspace.data?.product.name}
+          baselineJob={workspace.data?.product.baselineJob ?? null}
         />
       )}
     </Page>
   );
 }
+// 정비 전 자동 진단 준비가 실패한 이유. 운영자가 다음 행동을 고를 수 있게 쓴다.
+const setupFailures: Record<string, string> = {
+  measure_draft_insufficient:
+    "AI 초안에서 상품명·주소가 없는 질문을 3개 이상 얻지 못했어요.",
+  commerce_ai_unavailable: "AI 설정이나 호출 상태를 확인해 주세요.",
+  measure_run_not_started:
+    "측정 모델이 설정된 AI가 없어 회차를 만들지 못했어요.",
+};
+function SetupNotice({ job }: { job: Job | null }) {
+  if (!job) return null;
+  if (preparing(job))
+    return (
+      <Notice tone="progress">
+        정비 전 자동 진단을 준비하고 있어요. 질문 세트와 B0 회차가 곧 생겨요.
+      </Notice>
+    );
+  if (job.status === "failed" || job.stale)
+    return (
+      <Notice tone="warning">
+        자동 진단을 준비하지 못했어요.{" "}
+        {(job.errorCode && setupFailures[job.errorCode]) ??
+          "작업 상태를 확인해 주세요."}{" "}
+        AI 질문 초안으로 직접 측정할 수 있어요.
+      </Notice>
+    );
+  return null;
+}
 function MeasureConsole({
   productId,
   back,
   productName,
+  baselineJob,
 }: {
   productId: number;
   back: string;
   productName?: string;
+  baselineJob: Job | null;
 }) {
   const runtime = useRuntime();
   // 영상 시연은 상품에 맞는 질문 예시를 미리 채운다.
   const example = runtime.video?.hints.measureExample(productName ?? "");
+  const [draft, setDraft] = useState<MeasureDraft | null>(null);
   const sets = useMeasureSets(productId);
-  const runs = useMeasureRuns(productId);
+  const runs = useMeasureRuns(productId, preparing(baselineJob));
   const refresh = () =>
     Promise.all([
       runtime.queryClient.invalidateQueries({
@@ -96,6 +133,16 @@ function MeasureConsole({
         queryKey: measureKeys.runs(productId),
       }),
     ]);
+  // 자동 진단 준비가 끝나면 새 질문 세트·회차를 받아 온다.
+  const setupStatus = baselineJob?.status;
+  useEffect(() => {
+    if (setupStatus === "succeeded") void refresh();
+    // refresh는 렌더마다 새로 만들어진다. 상태가 바뀔 때만 다시 조회한다.
+  }, [setupStatus]);
+  const makeDraft = useMutation({
+    mutationFn: () => runtime.gateway.draftMeasureSet(productId),
+    onSuccess: setDraft,
+  });
   const createSet = useMutation({
     mutationFn: (form: HTMLFormElement) => {
       const values = formValues(form);
@@ -116,6 +163,7 @@ function MeasureConsole({
     };
   return (
     <Stack>
+      <SetupNotice job={baselineJob} />
       <QueryState
         pending={sets.isPending}
         error={sets.error}
@@ -136,15 +184,29 @@ function MeasureConsole({
             <Plus size={16} aria-hidden="true" /> 새 질문 세트
           </summary>
           <form
+            // 초안을 받으면 칸을 초안 값으로 다시 채운다. 운영자가 고친 뒤 저장한다.
+            key={draft ? "draft" : "empty"}
             className={styles.form}
             onSubmit={submit((form) => createSet.mutate(form))}
           >
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                icon={<Sparkles aria-hidden="true" />}
+                loading={makeDraft.isPending}
+                onClick={() => makeDraft.mutate()}
+              >
+                AI 질문 초안 만들기
+              </Button>
+            </div>
+            <ErrorMessage error={makeDraft.error} />
             <TextField
               label="세트 이름"
               name="name"
               required
               maxLength={100}
-              defaultValue={example?.name}
+              defaultValue={draft?.name ?? example?.name}
             />
             <TextArea
               label='고정 질문 (한 줄에 "ID | 질문" 또는 "ID | 질문군 | 질문")'
@@ -155,17 +217,25 @@ function MeasureConsole({
                 "G01 | 울 함량 50% 이상 니트를 찾아줘\nG02 | general | 7만원대 라운드넥 니트 추천해줘"
               }
               hint="질문에 상품명이나 상품 주소를 넣지 않아요."
-              defaultValue={example?.queries}
+              defaultValue={
+                draft
+                  ? draft.queries
+                      .map((q) => `${q.id} | ${q.family} | ${q.question}`)
+                      .join("\n")
+                  : example?.queries
+              }
             />
             <TextArea
               label="대상 상품명 (한 줄에 하나, 비우면 등록된 상품명)"
               name="targetNames"
               rows={2}
+              defaultValue={draft?.targetNames.join("\n")}
             />
             <TextArea
               label="대상 공개 상품 주소 (한 줄에 하나)"
               name="targetUrls"
               rows={2}
+              defaultValue={draft?.targetUrls.join("\n")}
             />
             <ErrorMessage error={createSet.error} />
             <Button type="submit" loading={createSet.isPending}>
@@ -177,6 +247,9 @@ function MeasureConsole({
       <RunsTable runs={runs} back={back} />
     </Stack>
   );
+}
+function repeatsOf(runs: MeasureRun[], setId: number) {
+  return runs.find((run) => run.setId === setId)?.condition.repeats ?? 3;
 }
 function nextLabel(runs: MeasureRun[], setId: number) {
   const count = runs.filter((run) => run.setId === setId).length;
@@ -247,12 +320,14 @@ function SetPanel({
           <option value="gemini">Gemini</option>
         </Select>
         <TextField
+          // 같은 세트의 이전 회차와 반복 수가 같아야 전후를 비교할 수 있다.
+          key={`repeats-${repeatsOf(runs, set.id)}`}
           label="반복"
           name="repeats"
           type="number"
           min={1}
           max={5}
-          defaultValue={3}
+          defaultValue={repeatsOf(runs, set.id)}
         />
         <Button
           type="submit"

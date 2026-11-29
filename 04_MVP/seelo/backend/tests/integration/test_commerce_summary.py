@@ -21,7 +21,14 @@ async def test_product_list_summary_follows_plan_and_measurement(client, db, mon
     first = await summary(client, w)
     assert first["planId"] is None and first["planStatus"] is None
     assert first["questions"] == 0 and first["published"] is False and first["prepare"] is None
-    assert first["measure"] == {"runs": 0, "latestStatus": None, "baseline": False, "followUp": False}
+    # 자동 진단 설정이 없는 시험이라 정비 전 진단 준비 작업(setup)도 없다.
+    assert first["measure"] == {
+        "runs": 0,
+        "latestStatus": None,
+        "baseline": False,
+        "followUp": False,
+        "setup": None,
+    }
 
     p = await plan(client, w, fields=["description"])
     drafted = await summary(client, w)

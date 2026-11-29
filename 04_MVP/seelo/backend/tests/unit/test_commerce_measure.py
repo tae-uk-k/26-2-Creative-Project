@@ -108,3 +108,34 @@ def test_comparison_requires_same_set_and_condition():
     assert error.value.details["fields"] == ["model"]
     with pytest.raises(AppError):
         rules.comparable(base, {**base, "setId": 2})
+
+
+def test_draft_drops_target_names_urls_duplicates_and_numbers_ids():
+    terms = rules.forbidden_terms("seelo 사차인치 단백질 300g", "시험몰", "seelo", "x", None)
+    # 두 글자 미만 이름("x")은 일반 단어와 겹쳐 쓰지 않는다. 같은 이름은 한 번만 남긴다.
+    assert terms == ["seelo 사차인치 단백질 300g", "시험몰", "seelo"]
+    raw = [
+        {"family": "condition", "question": "식물성 단백질 분말을   찾고 있어."},
+        {"family": "condition", "question": "식물성 단백질 분말을 찾고 있어."},
+        {"family": "category", "question": "SEELO 단백질 파우더 추천해줘."},
+        {"family": "category", "question": "시험몰 상품 중에 골라줘."},
+        {"family": "need", "question": f"{TARGETS['urls'][0]} 같은 거"},
+        {"family": "need", "question": "짧음"},
+        {"family": "situation", "question": "운동 끝나고 마시기 좋은 단백질을 찾고 있어."},
+    ]
+    kept = rules.draft_queries(raw, terms, {rules.url_key(TARGETS["urls"][0])})
+    assert kept == [
+        {"id": "A01", "family": "condition", "question": "식물성 단백질 분말을 찾고 있어."},
+        {"id": "A02", "family": "situation", "question": "운동 끝나고 마시기 좋은 단백질을 찾고 있어."},
+    ]
+    many = [{"family": "need", "question": f"조건 {n}번에 맞는 제품을 찾고 있어."} for n in range(8)]
+    assert len(rules.draft_queries(many, terms, set())) == rules.DRAFT_MAX
+
+
+def test_default_target_url_only_for_cafe24_default_shop():
+    assert rules.default_target_urls("cafe24", "demo", 1, "15") == [
+        "https://demo.cafe24.com/product/detail.html?product_no=15"
+    ]
+    # 카페24 추가 쇼핑몰·스마트스토어는 공개 주소 형식을 알 수 없어 이름으로만 판정한다.
+    assert rules.default_target_urls("cafe24", "demo", 2, "15") == []
+    assert rules.default_target_urls("smartstore", "demo", 1, "15") == []

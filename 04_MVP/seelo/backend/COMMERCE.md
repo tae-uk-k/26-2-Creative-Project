@@ -24,6 +24,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | AI 기본 흐름 | 수집이 끝나면 `prepare` 작업이 자료 조사(본문 속 공개 링크 포함) → 필요한 사실 판단 → 정비안 생성을 이어 간다. 확인하지 못한 필수 사실만 묻는다. 식품 사실 키(원재료·영양성분·섭취·알레르기·원산지·보관·제조원)를 추가했다. 함량·섭취량은 숫자+단위가 출처 인용문에 있어야 저장한다. 효능·인증·후기 키는 없다. 웹 검색 자료 발견은 `COMMERCE_WEB_DISCOVERY=true`일 때만 쓴다. |
 | 정비안 상세 영역 | `commerce.facts_section`. 요약 문단 → 상품 사양 → 사용·보관·주의 → 자주 묻는 질문(판매자 답변만) 순서다. 사실마다 출처를 붙이고, 기존 본문에서 읽은 사실은 `판매자 상품 정보`로 표시한다. 카페24는 `dl`·`cite`와 외부 자료 인용문 접힘 영역(`details`)을 쓴다. `COMMERCE_JSON_LD=true`이면 같은 값의 보조 JSON-LD도 넣는다. 스마트스토어는 실계정 저장을 확인한 `h2`·`h3`·`p`만 쓴다. SEO 제목·설명·키워드·간략 설명은 칸별 길이 규칙으로 만들고 기존 값은 덮어쓰지 않는다. |
 | AI 노출 진단 | 고정 질문 세트(질문에 대상 상품명·URL 금지) → 회차 측정(공급자별 AI 큐) → 원문·출처·발견·추천 순위·링크 인용 저장 → 같은 세트·조건끼리 비교. 호출 실패는 1회만 다시 실행하고 무효로 남긴다. 측정 당시 원본 해시와 마지막 반영 정비안을 함께 저장한다. 14일 재측정·가격 정책은 적용하지 않는다. |
+| 정비 전 자동 진단(C-13) | 2026-11-29 추가. 원본 수집이 끝나면 `measure` 작업(`input.stage=baseline`, `plan` 큐)을 AI 준비보다 먼저 등록한다. 작업은 상품 사실·이름·본문으로 자연 발견 질문 초안을 `OPENAI_PLAN_MODEL`에 요청하고, 서버가 상품명·스토어 이름·대괄호 브랜드·모델·제조사·상품 주소가 든 질문과 중복을 뺀다. 3개 미만이면 거른 질문을 알려 한 번 더 만들고, 그래도 모자라면 `measure_draft_insufficient`로 실패한다. 질문 3~5개로 세트(`정비 전 자동 진단`)를 만들고 측정 모델이 설정된 공급자마다 `B0` 회차를 반복 `COMMERCE_AUTO_MEASURE_REPEATS`회로 등록한다. 대상 주소는 카페24 기본 쇼핑몰만 `https://{몰ID}.cafe24.com/product/detail.html?product_no=`로 넣고, 스마트스토어는 이름으로만 판정한다. 상품당 1회, 스토어당 상품 `COMMERCE_AUTO_MEASURE_PRODUCTS_PER_SHOP`개까지만 자동으로 돈다. 실패한 준비 작업은 횟수에 넣지 않는다. 이미 측정 회차가 있거나 정비가 반영된 상품은 건너뛴다. 운영자 수동 측정에는 상한이 없다. 작업 종류 제약(0004)을 바꾸지 않아 새 마이그레이션은 없다. |
 
 ## 구현 범위
 
@@ -43,7 +44,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | 불명확한 결과 | `uncertain`, `pending_reflection`, `applying`은 재조회한다. 같은 쓰기를 자동 재전송하지 않는다. |
 | 개인정보 | 토큰은 기존 Fernet 보호 설정으로 암호화한다. 응답·감사 기록에 토큰을 넣지 않는다. 탈퇴 시 쇼핑몰·상품·토큰·정비안도 FK 연쇄로 정리한다. |
 
-쇼핑몰의 무료 횟수·누적 질문 상한·가격·결제·14일 재측정은 확정하지 않았다. 지도 베타의 숫자를 이식하지 않는다. 누적 질문 상한은 결정한 경우에만 `COMMERCE_QUESTION_LIMIT`으로 설정한다.
+쇼핑몰의 무료 횟수·누적 질문 상한·가격·결제·14일 재측정은 확정하지 않았다. 지도 베타의 숫자를 이식하지 않는다. 누적 질문 상한은 결정한 경우에만 `COMMERCE_QUESTION_LIMIT`으로 설정한다. 정비 전 자동 진단의 상한(상품당 1회·스토어당 상품 5개)만 2026-11-29에 정했다. 운영 전체 AI 비용 한도는 쇼핑몰 측정에 아직 적용하지 않는다.
 
 ## 플랫폼별 쓰기
 
@@ -71,6 +72,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | `POST /shops/{shop_id}/catalog`, `GET /shops/{shop_id}/catalog` | 위임 관리 화면의 플랫폼 상품 목록 조회·마지막 결과 |
 | `POST /products/{product_id}/prepare` | AI 조사·필요 정보 판단·정비안 생성 |
 | `POST/GET /products/{product_id}/measure-sets`, `POST /measure-sets/{set_id}/runs`, `GET /products/{product_id}/measure-runs`, `GET /measure-runs/{run_id}`, `GET /measure-compare` | AI 노출 진단·전후 비교 |
+| `POST /products/{product_id}/measure-sets/draft` | 관리자 전용 AI 질문 초안. 저장하지 않는다. 운영자가 고쳐 질문 세트로 만든다 |
 | `GET /shops`, `POST /shops`, `GET /shops/{shop_id}` | 판매자 소유 스토어 |
 | `POST /shops/{shop_id}/manager` | 판매자 초대 요청. 확인·권한 회수 기록은 관리자만 가능 |
 | `POST /shops/{shop_id}/cafe24/authorize`, `GET /cafe24/callback` | 계정·쇼핑몰에 묶인 10분짜리 일회용 OAuth state |
@@ -78,7 +80,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | `POST /shops/{shop_id}/disconnect` | seelo의 API 접근 중단·로컬 토큰 폐기. 플랫폼 측 앱 삭제와는 별개 |
 | `GET /shops/{shop_id}/products`, `POST /shops/{shop_id}/products/import` | 수집된 상품 조회·API 원본 수집 |
 | `POST /shops/{shop_id}/products/manual-snapshot` | API 연결 전 판매자 제공 원본. API 검증 증거로 사용하지 않음 |
-| `GET /products/{product_id}` | 상품 원본·사실 |
+| `GET /products/{product_id}` | 상품 원본·사실, 마지막 AI 준비 작업(`prepareJob`)·정비 전 진단 준비 작업(`baselineJob`) |
 | `POST /products/{product_id}/research` | 기존 자료·지정 URL에서 AI 사실 추출 |
 | `POST /products/{product_id}/facts`, `POST /products/{product_id}/answers` | 근거 보완·실제로 요청받은 사실 답변 |
 | `GET /products/{product_id}/plans`, `POST /products/{product_id}/plans` | 정비안 목록·새 정비안 생성 |
@@ -88,7 +90,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 | `GET /plans/{plan_id}/instructions`, `POST /plans/{plan_id}/manual-result` | 승인 범위 수동 작업 지침·관리자 기록 |
 | `POST /plans/{plan_id}/publication`, `GET /plans/{plan_id}/writes` | 관리자 공개 확인·저장/복구 이력 |
 
-`POST /shops`는 `storeUrl`만 받아도 플랫폼·스토어 ID·쇼핑몰 번호를 판별한다. 연결 도메인이면 `custom_domain_requires_mall_id`로 직접 입력을 요구한다. 상품 가져오기는 상품번호 또는 같은 몰의 카페24 상품 주소를 받는다. 스마트스토어 공개 주소의 번호는 원상품번호가 아니므로 받지 않는다. `GET /shops/{id}/products`는 `query`·`page`·`pageSize`로 seelo에 가져온 상품만 서버에서 검색한다(`scope=imported`). 정비안은 최근 50개를 반환한다.
+`POST /shops`는 `storeUrl`만 받아도 플랫폼·스토어 ID·쇼핑몰 번호를 판별한다. 연결 도메인이면 `custom_domain_requires_mall_id`로 직접 입력을 요구한다. 상품 가져오기는 상품번호 또는 같은 몰의 카페24 상품 주소를 받는다. 스마트스토어 공개 주소의 번호는 원상품번호가 아니므로 받지 않는다. `GET /shops/{id}/products`는 `query`·`page`·`pageSize`로 seelo에 가져온 상품만 서버에서 검색한다(`scope=imported`). 상품마다 붙는 `summary.measure.setup`은 정비 전 진단 준비 작업의 상태·중단 의심·실패 사유다. 회차가 생기기 전의 '측정 준비 중' 표시에 쓴다. 정비안은 최근 50개를 반환한다.
 
 ## 설정과 실행
 
@@ -98,6 +100,7 @@ Compose의 API·AI 작업 워커·브라우저 워커는 `/data/commerce-config`
 4. 앱에서 `mall.read_product`, `mall.write_product`를 동의받는다. 토큰 발급은 `authorized`, 상품 실제 조회는 `read_verified`, 저장 후 값 일치는 `write_verified`다.
 5. 스마트스토어 공식 커머스솔루션 연결을 확보한 뒤 서버의 `SMARTSTORE_SOLUTION_ENABLED`, 앱 ID·시크릿을 설정한다. API 대행사 `/partner` 방식은 별도 계약 검증이 필요하다.
 6. AI는 기존 `AI_BACKEND=local_cli` 연결과 `OPENAI_PLAN_MODEL`을 재사용한다. 자동 API 대체는 없다. `useAi=false`는 명시적인 근거 기반 정리이며 실제 AI 실행 결과로 기록하지 않는다.
+   정비 전 자동 진단은 `COMMERCE_AUTO_MEASURE=true`(기본), `OPENAI_PLAN_MODEL`, 측정 모델(`OPENAI_MEASURE_MODEL`·`GEMINI_MEASURE_MODEL` 중 하나 이상)이 모두 있을 때만 돈다. 측정 모델이 빈 공급자는 건너뛴다(D3).
 7. 동의받은 테스트 상품에서만 `COMMERCE_WRITES_ENABLED=true`로 쓰기를 켠다. 기본은 false다. 카페24 시험 상품은 진열·판매 안함 상태를 원본대로 유지한다.
 
 운영 DB에는 이 마이그레이션을 적용하지 않았다. 현재 자동 배포기는 새 DB revision을 발견하면 중단한다. 운영 적용 시에는 백업과 마이그레이션을 별도 수행한 뒤 배포한다.

@@ -9,6 +9,7 @@ import {
 } from "../app/commerce";
 import { useRuntime } from "../app/runtime";
 import {
+  preparing,
   productExposure,
   type ProductExposure,
   type ProviderExposure,
@@ -36,6 +37,9 @@ const productLink = (product: Product) =>
 const maybeMeasured = (product: Product) =>
   !product.summary || product.summary.measure.runs > 0;
 const empty = productExposure([]);
+// 수집 뒤 seelo가 질문을 만들고 정비 전 측정을 등록하는 중이다. 회차는 아직 없다.
+const settingUp = (product: Product) =>
+  preparing(product.summary?.measure.setup);
 
 // 판매자 메뉴의 AI 노출. 상품마다 숫자 하나만 보여 주고, 자세한 내용은 상품을 눌러 본다.
 export function ExposurePage() {
@@ -47,6 +51,9 @@ export function ExposurePage() {
       queryKey: keys.products(store.id, { page: 1, query: "" }),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         runtime.gateway.products(store.id, { page: 1, query: "" }, signal),
+      // 진단 준비가 끝나 회차가 생기면 그 회차를 조회하도록 목록을 다시 받는다.
+      refetchInterval: (query: { state: { data?: ProductList } }) =>
+        query.state.data?.items.some(settingUp) ? runtime.poll.measure : false,
     })),
   });
   const products = pages.flatMap((page) => page.data?.items ?? []);
@@ -87,7 +94,10 @@ export function ExposurePage() {
       )}
       {!loading && ready.length > 0 && (
         <Stack>
-          <Summary exposures={[...exposures.byId.values()]} />
+          <Summary
+            exposures={[...exposures.byId.values()]}
+            preparing={products.some(settingUp)}
+          />
           {ready.map((store, index) => (
             <StoreGroup
               key={store.id}
@@ -113,30 +123,42 @@ function useExposures(products: Product[]) {
   return { byId, pending: runs.some((query) => query.isPending) };
 }
 // 숫자 여러 개 대신 지금 상태를 한 문장으로 말한다.
-function Summary({ exposures }: { exposures: ProductExposure[] }) {
+function Summary({
+  exposures,
+  preparing,
+}: {
+  exposures: ProductExposure[];
+  preparing: boolean;
+}) {
   const measured = exposures.filter((value) => value.measured).length;
   const compared = exposures.filter((value) => value.report).length;
   const improved = exposures.filter((value) => value.improved).length;
+  const running = preparing || exposures.some((value) => value.measuring);
   const [title, text] =
-    measured === 0
+    measured === 0 && running
       ? [
-          "아직 측정한 상품이 없어요",
-          "seelo가 정비 전에 한 번, 정비를 반영한 뒤에 한 번 측정해요.",
+          "정비 전 진단을 하고 있어요",
+          "고객이 물을 만한 질문을 만들어 AI에 묻고 있어요. 끝나면 여기에 결과가 나와요.",
         ]
-      : compared === 0
+      : measured === 0
         ? [
-            `${measured}개 상품의 정비 전 측정을 마쳤어요`,
-            "정비를 반영하면 같은 질문으로 다시 측정해 비교해요.",
+            "아직 측정한 상품이 없어요",
+            "seelo가 정비 전에 한 번, 정비를 반영한 뒤에 한 번 측정해요.",
           ]
-        : improved > 0
+        : compared === 0
           ? [
-              `${improved}개 상품이 AI 답변에 더 자주 나와요`,
-              `정비 전후를 비교한 상품 ${compared}개 기준이에요.`,
+              `${measured}개 상품의 정비 전 측정을 마쳤어요`,
+              "정비를 반영하면 같은 질문으로 다시 측정해 비교해요.",
             ]
-          : [
-              "정비 전후 차이가 아직 없어요",
-              `정비 전후를 비교한 상품 ${compared}개 기준이에요.`,
-            ];
+          : improved > 0
+            ? [
+                `${improved}개 상품이 AI 답변에 더 자주 나와요`,
+                `정비 전후를 비교한 상품 ${compared}개 기준이에요.`,
+              ]
+            : [
+                "정비 전후 차이가 아직 없어요",
+                `정비 전후를 비교한 상품 ${compared}개 기준이에요.`,
+              ];
   return (
     <div className={styles.summary} role="status">
       <strong>{title}</strong>
@@ -180,6 +202,7 @@ function StoreGroup({
               key={product.id}
               product={product}
               exposure={exposures.get(product.id) ?? empty}
+              preparing={settingUp(product)}
             />
           ))}
         </ul>
@@ -194,8 +217,9 @@ function StoreGroup({
     </section>
   );
 }
-function rowNote(exposure: ProductExposure) {
+function rowNote(exposure: ProductExposure, preparing: boolean) {
   if (exposure.measuring) return "측정하고 있어요";
+  if (preparing && !exposure.measured) return "질문을 만들고 있어요";
   const run = exposure.providers.find((item) => item.after)?.after;
   if (run) return `정비 후 ${day(run.finishedAt)} 측정`;
   const latest = exposure.providers.find((item) => item.latest)?.latest;
@@ -204,11 +228,13 @@ function rowNote(exposure: ProductExposure) {
 function ExposureRow({
   product,
   exposure,
+  preparing,
 }: {
   product: Product;
   exposure: ProductExposure;
+  preparing: boolean;
 }) {
-  const note = rowNote(exposure);
+  const note = rowNote(exposure, preparing);
   return (
     <li>
       <Link className={styles.row} to={`${productLink(product)}?tab=exposure`}>
@@ -222,7 +248,7 @@ function ExposureRow({
           ))
         ) : (
           <span className={styles.pending}>
-            {exposure.measuring ? "측정 중" : "측정 전"}
+            {exposure.measuring ? "측정 중" : preparing ? "준비 중" : "측정 전"}
           </span>
         )}
         <ChevronRight className={styles.chevron} aria-hidden="true" />
@@ -276,9 +302,13 @@ export function ProductExposure({
   workspace: Workspace;
   admin: boolean;
 }) {
-  const runs = useMeasureRuns(workspace.product.id);
+  const setup = workspace.product.baselineJob;
+  const settingUp = preparing(setup);
+  const runs = useMeasureRuns(workspace.product.id, settingUp);
   const base = productLink(workspace.product);
   const exposure = productExposure(runs.data ?? []);
+  const setupFailed =
+    Boolean(setup) && (setup!.status === "failed" || setup!.stale);
   const measureLink = admin ? (
     <ButtonLink
       to={`${base}/measure`}
@@ -302,7 +332,24 @@ export function ProductExposure({
           {exposure.measuring && (
             <Notice tone="progress">ChatGPT·Gemini에 묻는 중이에요</Notice>
           )}
-          {!exposure.measured && !exposure.measuring ? (
+          {/* 자동 진단 준비 실패는 운영자에게만 알린다. 판매자에게는 측정 전으로 보인다. */}
+          {admin && setupFailed && !exposure.measured && (
+            <Notice tone="warning">
+              정비 전 자동 진단을 준비하지 못했어요. 측정 관리에서 질문 초안을
+              만들어 직접 측정해 주세요.
+            </Notice>
+          )}
+          {!exposure.measured && !exposure.measuring && settingUp ? (
+            <Panel>
+              <EmptyState
+                emoji="🔎"
+                title="정비 전 진단을 준비하고 있어요"
+                action={measureLink ?? undefined}
+              >
+                고객이 물을 만한 질문을 만들고 있어요. 다 만들면 AI에 물어봐요.
+              </EmptyState>
+            </Panel>
+          ) : !exposure.measured && !exposure.measuring ? (
             <Panel>
               <EmptyState
                 emoji="📊"

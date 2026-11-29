@@ -22,6 +22,7 @@ from seelo.models.commerce import (
 )
 from seelo.models.user import User
 from seelo.schemas import commerce as schema
+from seelo.services import commerce_baseline as baseline
 from seelo.services import commerce_jobs as jobs_service
 from seelo.services import commerce_measure as measure
 from seelo.services import commerce_operator as operator
@@ -292,8 +293,14 @@ async def product(
         .order_by(CommerceJob.id.desc())
         .limit(1)
     )
+    baseline_job = await db.scalar(baseline.latest_job_query(product_id))
     # 마지막 AI 준비 작업. 원본 수집 뒤 자동으로 조사·필요 정보 판단·정비안 생성을 이어 간다.
-    return {**service.product_view(row, shop), "prepareJob": jobs_service.job_view(prepare_job)}
+    # 정비 전 진단 준비 작업도 함께 준다. 회차가 생기기 전의 '측정 준비 중'을 화면에 보여 준다.
+    return {
+        **service.product_view(row, shop),
+        "prepareJob": jobs_service.job_view(prepare_job),
+        "baselineJob": jobs_service.job_view(baseline_job),
+    }
 
 
 @router.post("/products/{product_id}/prepare", response_model=None)
@@ -415,6 +422,16 @@ async def create_measure_set(
     user: User = Depends(require_user),
 ) -> dict:
     return await measure.create_set(db, user, product_id, body)
+
+
+@router.post("/products/{product_id}/measure-sets/draft")
+async def draft_measure_set(
+    product_id: int,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    """운영자용 AI 질문 초안(C-13). 저장하지 않는다. 운영자가 고쳐 질문 세트로 만든다."""
+    return await baseline.draft(db, admin, product_id)
 
 
 @router.get("/products/{product_id}/measure-sets")

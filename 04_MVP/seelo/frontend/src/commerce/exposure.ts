@@ -8,6 +8,10 @@ const finished = (run: MeasureRun) =>
   run.status === "completed" || run.status === "partial";
 export const measuring = (run: MeasureRun) =>
   run.status === "queued" || run.status === "running";
+// 정비 전 진단 준비(질문 생성·회차 등록)가 대기·실행 중인지. 중단 의심 작업은 기다리지 않는다.
+export const preparing = (
+  job: { status: string; stale: boolean } | null | undefined,
+) => Boolean(job && ["queued", "running"].includes(job.status) && !job.stale);
 
 export type ProviderExposure = {
   provider: Provider;

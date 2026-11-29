@@ -1512,6 +1512,24 @@ export function createVideoBackend({ instant = false } = {}) {
           .filter((set) => set.productId === productId)
           .sort((a, b) => b.id - a.id),
       ),
+    // 시연은 AI를 부르지 않는다. 상품별로 준비한 질문을 초안으로 돌려준다.
+    draftMeasureSet: (productId) =>
+      write((state) => {
+        const entry = entryOf(state, productId);
+        const content = Object.values(contents).find(
+          (item) => item.name === entry.product.name,
+        );
+        return {
+          name: "정비 전 자동 진단",
+          queries: (content?.measure ?? []).map((query, index) => ({
+            id: `A${String(index + 1).padStart(2, "0")}`,
+            family: "general",
+            question: query.question,
+          })),
+          targetNames: [entry.product.name],
+          targetUrls: [],
+        };
+      }, 900),
     createMeasureSet: (productId, input) =>
       write((state) => {
         const entry = entryOf(state, productId);

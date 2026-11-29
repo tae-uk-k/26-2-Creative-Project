@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
+import { preparing } from "../commerce/exposure";
 import { isRunning, validateCommand } from "../commerce/rules";
 import {
   type Command,
@@ -152,8 +153,13 @@ export function useWorkspace(storeId: number, productId: number) {
       storeId > 0 &&
       Number.isSafeInteger(productId) &&
       productId > 0,
+    // 정비 전 진단 준비도 다시 조회한다. 명령을 막는 isRunning에는 넣지 않는다.
     refetchInterval: (query) =>
-      query.state.data && isRunning(query.state.data) ? poll.work : false,
+      query.state.data &&
+      (isRunning(query.state.data) ||
+        preparing(query.state.data.product.baselineJob))
+        ? poll.work
+        : false,
     refetchIntervalInBackground: false,
   });
 }
@@ -218,13 +224,15 @@ export function useMeasureSets(productId: number) {
     enabled: Number.isSafeInteger(productId) && productId > 0,
   });
 }
-export function useMeasureRuns(productId: number) {
+// watch: 정비 전 진단을 준비하는 동안에는 회차가 아직 없어도 다시 조회해 새 회차를 받는다.
+export function useMeasureRuns(productId: number, watch = false) {
   const { gateway, poll } = useRuntime();
   return useQuery({
     queryKey: measureKeys.runs(productId),
     queryFn: ({ signal }) => gateway.measureRuns(productId, signal),
     enabled: Number.isSafeInteger(productId) && productId > 0,
     refetchInterval: (query) =>
+      watch ||
       query.state.data?.some((run) =>
         ["queued", "running"].includes(run.status),
       )

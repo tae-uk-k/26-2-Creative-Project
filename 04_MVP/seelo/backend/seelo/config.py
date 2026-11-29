@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     commerce_job_stale_minutes: int = 20
     # 원본 수집 뒤 AI 조사·필요 정보 판단·정비안 생성을 자동으로 이어 간다(AI 모델 설정이 있을 때).
     commerce_auto_prepare: bool = True
+    # 원본 수집 뒤 AI가 자연 발견 질문 세트를 만들고 정비 전 측정(B0)을 바로 실행한다(C-13).
+    # 측정 모델이 설정된 공급자만 돈다. 상품당 1회, 스토어당 상품 수 상한까지만 자동으로 실행한다.
+    # 운영자가 측정 관리 화면에서 직접 실행하는 측정에는 이 상한을 적용하지 않는다.
+    commerce_auto_measure: bool = True
+    commerce_auto_measure_repeats: int = Field(default=5, ge=1, le=5)
+    commerce_auto_measure_products_per_shop: int = Field(default=5, ge=1)
     # 기존 본문·지정 자료 외에 웹 검색 인용 주소에서 공식 자료를 찾는다. 비용·시간이 들어 기본은 끈다.
     commerce_web_discovery: bool = False
     # 쇼핑몰의 누적 질문 상한은 미확정이다. 지도 베타의 3문항 정책을 이식하지 않는다.
