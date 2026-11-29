@@ -12,8 +12,8 @@ services:
     volumes: [*local-ai-socket]
   worker-main:
     volumes: [*local-ai-socket]
-    # 실제 발송 승인 전에는 email 큐를 소비하지 않는다.
-    command: [python, -m, seelo.worker.run, --queues, "collect,measure,plan,report,periodic", --concurrency, "2", --name, main]
+    # 2026-11-29 사용자 결정으로 email 큐도 처리한다(가입 인증·비밀번호 재설정 메일이 실제로 나간다).
+    command: [python, -m, seelo.worker.run, --queues, "collect,measure,plan,report,email,periodic", --concurrency, "2", --name, main]
   worker-ai-openai:
     volumes: [*local-ai-socket]
     command: [python, -m, seelo.worker.run, --queues, ai_openai, --concurrency, "1", --name, local-codex]

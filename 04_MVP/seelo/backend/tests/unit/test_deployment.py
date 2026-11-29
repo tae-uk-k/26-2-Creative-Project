@@ -145,3 +145,18 @@ def test_failed_activation_stops_browser_worker_of_new_release(tmp_path):
     assert deployment.BROWSER_WORKER in calls[0]
     assert deployment.BROWSER_WORKER not in calls[1]
     assert calls[2][-2:] == ["stop", deployment.BROWSER_WORKER]
+
+
+def test_production_worker_sends_queued_mail():
+    """운영 기본 워커가 email 큐를 처리해야 가입 인증 메일이 나간다.
+
+    미인증 계정은 24시간 뒤 정리되므로, 메일 큐를 빼면 이메일 가입자가 로그인하지 못하고 삭제된다.
+    """
+    import yaml
+
+    root = SCRIPT.parents[2]
+    for name in ("docker-compose.prod.yml", "docker-compose.local-ai.yml"):
+        services = yaml.safe_load((root / name).read_text(encoding="utf-8"))["services"]
+        command = services["worker-main"]["command"]
+        queues = command[command.index("--queues") + 1].split(",")
+        assert "email" in queues, name
