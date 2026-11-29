@@ -44,6 +44,34 @@ describe("영상 시연 화면", () => {
     ).toBeTruthy();
   }, 10_000);
 
+  it("무료 진단은 점검 과정을 보여 주다가 화면을 누르면 결과로 넘어간다", async () => {
+    render(
+      <RuntimeProvider runtime={createRuntime("video", createVideoBackend())}>
+        <MemoryRouter initialEntries={["/diagnosis"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </RuntimeProvider>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "무료 진단하기" }, slow),
+    );
+    const progress = await screen.findByRole(
+      "region",
+      { name: "진단 진행" },
+      slow,
+    );
+    expect(progress.textContent).toContain(
+      "https://nurigyeol.cafe24.com/product/detail.html?product_no=24",
+    );
+    // 결과가 와도 누르기 전에는 진행 화면을 유지한다.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("region", { name: "진단 점수" })).toBeNull();
+    fireEvent.click(progress);
+    expect(
+      await screen.findByRole("region", { name: "진단 점수" }, slow),
+    ).toBeTruthy();
+  }, 10_000);
+
   it("로그인 칸은 미리 채워지고 계정을 고르면 비밀번호가 따라온다", async () => {
     render(
       <RuntimeProvider runtime={createRuntime("video", createVideoBackend())}>

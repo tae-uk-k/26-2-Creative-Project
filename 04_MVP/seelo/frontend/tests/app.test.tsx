@@ -133,6 +133,52 @@ describe("화면 통합", () => {
       screen.getByRole("link", { name: "로그인" }).getAttribute("href"),
     ).toBe(`/login?returnTo=${encodeURIComponent(next)}`);
   });
+  it("무료 진단 중에는 점검 단계와 가입하면 얻는 것을 보여 준다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, null);
+    runtime.geoCheck.check = vi.fn(() => new Promise<never>(() => undefined));
+    mount("/diagnosis", runtime);
+    change("상품 페이지 주소", "abc.cafe24.com/product/a/1/");
+    fireEvent.click(screen.getByRole("button", { name: "무료 진단하기" }));
+    const progress = await screen.findByRole("region", { name: "진단 진행" });
+    expect(progress.textContent).toContain("AI 수집기 접근 확인 중");
+    expect(
+      within(progress)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toHaveLength(6);
+    const offer = screen.getByRole("list", { name: "가입하면 할 수 있는 것" });
+    expect(offer.textContent).toContain("ChatGPT·Gemini");
+    // 가입하고 돌아오면 같은 주소로 다시 진단한다.
+    const back = `/diagnosis?url=${encodeURIComponent("abc.cafe24.com/product/a/1/")}&run=1`;
+    expect(
+      screen
+        .getByRole("link", { name: "가입하고 실제 노출 확인하기" })
+        .getAttribute("href"),
+    ).toBe(`/signup?returnTo=${encodeURIComponent(back)}`);
+    expect(
+      within(screen.getByRole("region", { name: "가입 안내" }))
+        .getByRole("link", { name: "로그인" })
+        .getAttribute("href"),
+    ).toBe(`/login?returnTo=${encodeURIComponent(back)}`);
+  });
+  it("가입하고 돌아오면 진단하던 주소로 한 번 다시 진단한다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, null);
+    const sample = await createRuntime("demo").geoCheck.check(
+      "abc.cafe24.com/product/a/1/",
+    );
+    runtime.geoCheck.check = vi.fn().mockResolvedValue(sample);
+    mount(
+      `/diagnosis?url=${encodeURIComponent("abc.cafe24.com/product/a/1/")}&run=1`,
+      runtime,
+    );
+    await screen.findByRole("region", { name: "진단 점수" });
+    expect(runtime.geoCheck.check).toHaveBeenCalledTimes(1);
+    expect(runtime.geoCheck.check).toHaveBeenCalledWith(
+      "abc.cafe24.com/product/a/1/",
+    );
+  });
   it("스마트스토어는 AI 수집기 접근만 보여 주고 본문 점수는 가입 후로 안내한다", async () => {
     mount("/diagnosis");
     change(

@@ -66,6 +66,23 @@
   color: var(--s-blue500);
   font-weight: 700;
 }
+/* 점검 진행: 주소와 지금 하는 일 한 줄, 아래에 단계 목록. */
+.progress {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-5);
+  text-align: center;
+}
+.progress p {
+  color: var(--s-blue600);
+  font-size: var(--s-t6);
+  font-weight: 600;
+}
+.cta .hint {
+  font-size: var(--s-t7);
+  text-align: center;
+}
 /* 점수: 큰 숫자 하나와 한 문장. 점수대에 따라 숫자 색만 바꾼다. */
 .score {
   display: grid;
