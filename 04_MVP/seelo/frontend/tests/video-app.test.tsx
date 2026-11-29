@@ -43,4 +43,30 @@ describe("영상 시연 화면", () => {
       screen.getByRole("link", { name: /owner@nurigyeol.kr/ }),
     ).toBeTruthy();
   }, 10_000);
+
+  it("로그인 칸은 미리 채워지고 계정을 고르면 비밀번호가 따라온다", async () => {
+    render(
+      <RuntimeProvider runtime={createRuntime("video", createVideoBackend())}>
+        <MemoryRouter initialEntries={["/login"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </RuntimeProvider>,
+    );
+    const email = (await screen.findByLabelText(
+      "이메일",
+      {},
+      slow,
+    )) as HTMLInputElement;
+    const password = screen.getByLabelText("비밀번호") as HTMLInputElement;
+    expect([email.value, password.value]).toEqual([
+      "owner@nurigyeol.kr",
+      "nuri2026!",
+    ]);
+    fireEvent.change(email, { target: { value: "ops@seelo.kr" } });
+    expect(password.value).toBe("seelo2026!");
+    fireEvent.click(screen.getByRole("button", { name: "로그인" }));
+    expect(
+      await screen.findByRole("heading", { name: "운영 관리" }, slow),
+    ).toBeTruthy();
+  }, 10_000);
 });

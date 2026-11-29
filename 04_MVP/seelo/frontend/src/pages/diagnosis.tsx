@@ -16,7 +16,8 @@ import styles from "./diagnosis.module.css";
 export function DiagnosisPage() {
   const runtime = useRuntime();
   const session = useSession();
-  const [url, setUrl] = useState("");
+  // 영상 시연은 시연 상품 주소를 미리 채운다.
+  const [url, setUrl] = useState(() => runtime.video?.hints.diagnosisUrl ?? "");
   const check = useMutation({
     mutationFn: (value: string) => runtime.geoCheck.check(value),
   });

@@ -1,4 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Link,
@@ -112,7 +118,8 @@ function SocialButtons({
     </div>
   );
 }
-function PasswordFields() {
+// preset: 영상 시연에서 미리 채우는 비밀번호.
+function PasswordFields({ preset }: { preset?: string }) {
   return (
     <>
       <TextField
@@ -124,6 +131,7 @@ function PasswordFields() {
         minLength={8}
         maxLength={128}
         hint="영문과 숫자를 섞어 8자 이상"
+        defaultValue={preset}
       />
       <TextField
         label="비밀번호 확인"
@@ -131,6 +139,7 @@ function PasswordFields() {
         type="password"
         autoComplete="new-password"
         required
+        defaultValue={preset}
       />
     </>
   );
@@ -181,6 +190,16 @@ export function LoginPage() {
   const login = useLogin();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // 영상 시연은 브라우저 자동 완성처럼 계정을 골라 넣는다. 이메일을 고르면 비밀번호가 따라온다.
+  const accounts = useRuntime().video?.hints.accounts ?? [];
+  const pickAccount = (event: ChangeEvent<HTMLInputElement>) => {
+    const account = accounts.find(
+      (value) => value.email === event.target.value.trim(),
+    );
+    const password = event.target.form?.elements.namedItem("password");
+    if (account && password instanceof HTMLInputElement)
+      password.value = account.password;
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (login.isPending) return;
@@ -207,13 +226,28 @@ export function LoginPage() {
           type="email"
           autoComplete="username"
           required
+          defaultValue={accounts[0]?.email}
+          list={accounts.length ? "video-accounts" : undefined}
+          onChange={accounts.length ? pickAccount : undefined}
         />
+        {accounts.length > 0 && (
+          <datalist id="video-accounts">
+            {accounts.map((account) => (
+              <option
+                key={account.email}
+                value={account.email}
+                label={account.label}
+              />
+            ))}
+          </datalist>
+        )}
         <TextField
           label="비밀번호"
           name="password"
           type="password"
           autoComplete="current-password"
           required
+          defaultValue={accounts[0]?.password}
         />
         <ErrorMessage error={login.error} />
         <Button type="submit" size="lg" block loading={login.isPending}>
@@ -236,8 +270,10 @@ export function LoginPage() {
   );
 }
 export function SignupPage() {
-  const { auth } = useRuntime();
+  const { auth, video } = useRuntime();
   const [params] = useSearchParams();
+  // 영상 시연은 새 가입 계정을 미리 채운다. 약관 동의만 고르면 된다.
+  const preset = video?.hints.signup;
   const signup = useMutation({ mutationFn: auth.signup });
   const returnTo = params.get("returnTo");
   // 이메일 가입도 같은 브라우저에서 인증하면 원래 가려던 곳(예: 무료 진단 뒤 스토어 연결)으로 잇는다.
@@ -277,8 +313,9 @@ export function SignupPage() {
           type="email"
           required
           autoComplete="username"
+          defaultValue={preset?.email}
         />
-        <PasswordFields />
+        <PasswordFields preset={preset?.password} />
         <Agreements />
         <ErrorMessage error={signup.error} />
         <Button type="submit" size="lg" block loading={signup.isPending}>
@@ -300,7 +337,8 @@ export function SignupPage() {
   );
 }
 function MailNotice({ email, ticket }: { email?: string; ticket?: string }) {
-  const { auth } = useRuntime();
+  const { auth, mode } = useRuntime();
+  const navigate = useNavigate();
   const resend = useMutation({ mutationFn: auth.resend });
   const currentTicket = resend.data?.mailTicket ?? ticket;
   const status = useQuery({
@@ -312,6 +350,13 @@ function MailNotice({ email, ticket }: { email?: string; ticket?: string }) {
     retry: false,
     gcTime: 0,
   });
+  // 영상 시연은 메일을 보낸 뒤 잠시 기다렸다가 메일 속 인증 링크를 연 것처럼 넘어간다.
+  const sent = status.data?.status === "sent";
+  useEffect(() => {
+    if (mode !== "video" || !sent || !email) return;
+    const timer = setTimeout(() => navigate("/verify-email/welcome"), 2500);
+    return () => clearTimeout(timer);
+  }, [mode, sent, email, navigate]);
   return (
     <div className={styles.mail}>
       <span className={styles.mailIcon} aria-hidden="true">

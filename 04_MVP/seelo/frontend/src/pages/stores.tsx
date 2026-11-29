@@ -175,8 +175,11 @@ export function StoreNewPage() {
   const [params] = useSearchParams();
   // 무료 진단 결과에서 들어오면 진단한 스토어 주소를 미리 채우고, AI 답변 진단이 어떻게 이어지는지 알려 준다.
   const fromDiagnosis = params.get("from") === "diagnosis";
+  // 영상 시연은 아직 등록하지 않은 시연 스토어 주소를 미리 채우고 나머지는 자동 완성으로 고른다.
+  const { video } = useRuntime();
+  const [suggestions] = useState(() => video?.hints.storeUrls() ?? []);
   const [address, setAddress] = useState(() =>
-    (params.get("storeUrl") ?? "").slice(0, 2048),
+    (params.get("storeUrl") ?? suggestions[0] ?? "").slice(0, 2048),
   );
   const [error, setError] = useState<unknown>(null);
   const guess = useMemo(() => guessPlatform(address.trim()), [address]);
@@ -226,7 +229,15 @@ export function StoreNewPage() {
             placeholder="smartstore.naver.com/내스토어"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
+            list={suggestions.length ? "video-stores" : undefined}
           />
+          {suggestions.length > 0 && (
+            <datalist id="video-stores">
+              {suggestions.map((url) => (
+                <option key={url} value={url} />
+              ))}
+            </datalist>
+          )}
           <div
             className={[styles.detect, guess && styles.found]
               .filter(Boolean)
@@ -752,6 +763,8 @@ function ProductsSection({ store }: { store: Store }) {
     }
   };
   const collecting = job.data && job.data.shopId === store.id ? job.data : null;
+  // 영상 시연은 아직 불러오지 않은 상품번호를 미리 채우고 나머지는 자동 완성으로 고른다.
+  const picks = runtime.video?.hints.products(store.id) ?? [];
   // 상품이 없거나 불러오는 중이면 추가 칸을 닫지 않는다.
   const empty = products.data?.total === 0 && !query;
   const requested = params.get("add") === "1" || catalog;
@@ -798,7 +811,17 @@ function ProductsSection({ store }: { store: Store }) {
                     ? "판매자센터 상품 목록의 원상품번호예요. 공개 주소의 번호와 달라요."
                     : undefined
                 }
+                key={picks[0]?.no ?? "empty"}
+                defaultValue={picks[0]?.no}
+                list={picks.length ? `video-products-${store.id}` : undefined}
               />
+              {picks.length > 0 && (
+                <datalist id={`video-products-${store.id}`}>
+                  {picks.map((pick) => (
+                    <option key={pick.no} value={pick.no} label={pick.name} />
+                  ))}
+                </datalist>
+              )}
               <div className={styles.importAction}>
                 <Button
                   type="submit"

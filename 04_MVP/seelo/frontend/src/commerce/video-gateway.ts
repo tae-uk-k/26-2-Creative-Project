@@ -3,6 +3,8 @@
 // - 자료는 브라우저 저장소(localStorage)에 남아 새로고침·다른 탭에서도 이어진다. `/demo/reset`으로 지운다.
 // - 로그인은 탭마다 따로다(sessionStorage). 한 창은 사장님, 다른 창은 운영자로 열 수 있다.
 // - 수집·AI 준비·반영·측정은 실제처럼 몇 초 동안 진행 중으로 보인 뒤 끝난다.
+// - 운영자 차례(권한 확인·반영·공개 확인·정비 후 측정)는 잠시 뒤 자동으로 진행한다. 사장님 화면만으로 끝까지 찍는다.
+//   운영자 창에서 먼저 처리하면 자동 진행은 건너뛴다. 처음 자료(달빛팬트리·포레담)는 운영자 화면 시연용으로 그대로 둔다.
 import { ApiError } from "../api/client";
 import {
   loginSchema,
@@ -67,20 +69,34 @@ type Entry = {
   // 지금까지 판매자에게 물은 정보. 한 번에 두 개까지만 묻는다.
   asked: FactKey[];
   prepareJobId: number | null;
+  // 정비 전 자동 진단 준비 작업(질문 세트·B0 회차 등록).
+  baselineJobId?: number | null;
   planJobs: Record<number, number>;
 };
 type Task =
   | { kind: "collect"; jobId: number; shopId: number; no: string; at: number }
   | { kind: "catalog"; jobId: number; shopId: number; at: number }
   | { kind: "prepare"; jobId: number; productId: number; at: number }
+  | { kind: "baseline"; jobId: number; productId: number; at: number }
   | {
       kind: "apply" | "rollback";
       jobId: number;
       productId: number;
       planId: number;
       at: number;
+      // 자동 진행으로 반영했으면 끝난 뒤 공개 확인까지 이어 간다.
+      auto?: boolean;
     }
-  | { kind: "measure"; runId: number; at: number };
+  | { kind: "measure"; runId: number; at: number }
+  // 운영자 차례를 대신 진행한다.
+  | { kind: "verify"; shopId: number; at: number }
+  | {
+      kind: "operator";
+      step: "apply" | "publish" | "measure";
+      productId: number;
+      planId: number;
+      at: number;
+    };
 type State = {
   version: number;
   seq: number;
@@ -96,7 +112,8 @@ type State = {
   catalogs: Record<number, Catalog>;
 };
 
-const VERSION = 1;
+// 자료 모양을 바꾸면 올린다. 이전 자료는 버리고 처음 자료로 다시 시작한다.
+const VERSION = 2;
 const stateKey = "seelo-video-state";
 const sessionKey = "seelo-video-user";
 // 진행 시간(ms). 화면에서 진행 중 상태가 보일 만큼만 둔다.
@@ -107,7 +124,18 @@ const timing = {
   apply: 4500,
   rollback: 3500,
   measure: 6000,
+  // 정비 전 자동 진단의 질문 만들기.
+  baseline: 3000,
+  // 운영자 차례: 권한 확인, 승인 뒤 반영 시작, 반영 뒤 공개 확인, 공개 확인 뒤 정비 후 측정 시작.
+  verify: 4000,
+  review: 3500,
+  publish: 3000,
+  followUp: 1500,
 };
+// 서버 commerce_baseline과 같은 이름·회차·반복 수.
+const autoSetName = "정비 전 자동 진단";
+const autoRepeats = 5;
+const measureProviders = ["openai", "gemini"] as const;
 const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 const copy = <T>(value: T): T => structuredClone(value);
@@ -453,11 +481,42 @@ export function createVideoBackend({ instant = false } = {}) {
     const raw = readRaw();
     const text = raw === undefined ? memory : raw;
     const state = parseState(text) ?? seed();
-    tick(state);
+    const ticked = tick(state);
     const result = fn(state);
     const next = JSON.stringify(state);
     if (next !== text) writeRaw(next);
+    schedule(state);
+    // 시간이 다 된 작업을 끝냈으면 이 탭의 화면도 새로 받는다(다른 탭은 storage 이벤트로 받는다).
+    if (ticked) setTimeout(notify, 0);
     return copy(result);
+  }
+  // 저장하지 않고 읽기만 한다. 화면이 그릴 때 미리 채울 값을 고르는 데 쓴다.
+  function peek<T>(fn: (state: State) => T): T {
+    const raw = readRaw();
+    return fn(parseState(raw === undefined ? memory : raw) ?? seed());
+  }
+  // 진행 중 작업이 끝날 시각에 맞춰 다시 확인한다. 화면이 조회하지 않아도 대기 화면이 다음 단계로 넘어간다.
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((callback) => callback());
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timerAt = Number.POSITIVE_INFINITY;
+  function schedule(state: State) {
+    if (instant) return;
+    const at = state.tasks.reduce(
+      (soonest, task) => Math.min(soonest, task.at),
+      Number.POSITIVE_INFINITY,
+    );
+    if (!Number.isFinite(at) || at >= timerAt) return;
+    if (timer !== undefined) clearTimeout(timer);
+    timerAt = at;
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        timerAt = Number.POSITIVE_INFINITY;
+        use(() => undefined);
+      },
+      Math.max(0, at - Date.now()) + 30,
+    );
   }
   const next = (state: State) => ++state.seq;
   const user = (state: State) => {
@@ -780,13 +839,237 @@ export function createVideoBackend({ instant = false } = {}) {
       method: "operator_observation",
     };
   }
-  // 시간이 다 된 작업을 끝낸다. 화면이 조회할 때마다 확인한다.
+  // 운영자가 위임을 확인했다. 관리 화면에 보이는 이름·ID를 남긴다.
+  function verifyStore(
+    store: Store,
+    identity?: { storeName?: string; storeId?: string },
+  ) {
+    store.managerStatus = "verified";
+    store.delegatedIdentity = {
+      storeName: identity?.storeName || store.name,
+      storeId: identity?.storeId || undefined,
+      verifiedAt: iso(),
+    };
+    store.readVerifiedAt = iso();
+    store.browserSession = { status: "ok", checkedAt: iso() };
+  }
+  // 쇼핑몰 반영·되돌리기 시작. 직접 수정 항목이 있으면 운영자 직접 수정으로 넘긴다.
+  function startWrite(
+    state: State,
+    entry: Entry,
+    store: Store,
+    plan: Plan,
+    action: "apply" | "rollback",
+    auto = false,
+  ) {
+    if (
+      action === "apply" &&
+      approvedChanges(plan).some((change) => change.method === "manual")
+    ) {
+      plan.status = "manual_required";
+      return;
+    }
+    if (action === "apply") plan.status = "applying";
+    const job = newJob(state, action, store.id, entry.product.id, plan.id);
+    entry.planJobs[plan.id] = job.id;
+    state.tasks.push({
+      kind: action,
+      jobId: job.id,
+      productId: entry.product.id,
+      planId: plan.id,
+      at: after(action),
+      auto,
+    });
+  }
+  // AI 노출 측정 회차 등록. 끝나는 시각에 결과를 채운다.
+  function startRun(
+    state: State,
+    set: MeasureSet,
+    input: {
+      label: string;
+      provider: (typeof measureProviders)[number];
+      repeats: number;
+    },
+  ) {
+    const entry = entryOf(state, set.productId);
+    const applied = [...entry.plans]
+      .sort((a, b) => b.id - a.id)
+      .find((plan) => ["applied", "manual_recorded"].includes(plan.status));
+    const job = newJob(
+      state,
+      "measure",
+      entry.product.shopId,
+      entry.product.id,
+      applied?.id ?? null,
+    );
+    const repeats = Math.max(1, Math.min(5, input.repeats || 3));
+    // 보고서는 등록 시각으로 정비 전·후 순서를 가린다. 같은 상품의 회차는 시각이 겹치지 않게 한다.
+    const latest = Math.max(
+      0,
+      ...state.runs
+        .filter((run) => run.productId === set.productId)
+        .map((run) => Date.parse(run.createdAt)),
+    );
+    const run: MeasureRun = {
+      id: next(state),
+      setId: set.id,
+      productId: set.productId,
+      label: input.label,
+      status: "running",
+      condition: {
+        provider: input.provider,
+        model: measureModels[input.provider],
+        toolOptions: measureToolOptions,
+        repeats,
+      },
+      snapshotHash: entry.product.snapshotHash,
+      planId: applied?.id ?? null,
+      createdAt: iso(Math.max(Date.now(), latest + 1)),
+      finishedAt: null,
+      job,
+      summary: summarizeRun(set.queries, repeats, null),
+    };
+    state.runs.push(run);
+    state.tasks.push({ kind: "measure", runId: run.id, at: after("measure") });
+    return run;
+  }
+  // 서버 after_collect와 같다: 새로 불러온 상품은 정비 전 자동 진단과 AI 조사를 함께 시작한다.
+  function afterCollect(state: State, entry: Entry) {
+    const productId = entry.product.id;
+    if (
+      entry.content &&
+      !state.runs.some((run) => run.productId === productId)
+    ) {
+      const job = newJob(state, "measure", entry.product.shopId, productId);
+      job.result = { stage: "baseline" };
+      entry.baselineJobId = job.id;
+      state.tasks.push({
+        kind: "baseline",
+        jobId: job.id,
+        productId,
+        at: after("baseline"),
+      });
+    }
+    if (entry.plans.length || entry.prepareJobId) return;
+    const job = newJob(state, "prepare", entry.product.shopId, productId);
+    job.result = { stage: "research" };
+    entry.prepareJobId = job.id;
+    state.tasks.push({
+      kind: "prepare",
+      jobId: job.id,
+      productId,
+      at: after("prepare"),
+    });
+  }
+  // 자동 진단 준비: 상품에 맞는 질문 세트를 만들고 공급자마다 B0 회차를 등록한다.
+  function setupBaseline(state: State, entry: Entry, job: Job) {
+    if (state.runs.some((run) => run.productId === entry.product.id)) {
+      finishJob(job, { skipped: "already_measured" });
+      return;
+    }
+    const content = contents[entry.content ?? ""];
+    const set: MeasureSet = {
+      id: next(state),
+      productId: entry.product.id,
+      name: autoSetName,
+      commonSuffix: "웹에서 제품을 찾아 3개까지 소개해줘.",
+      queries: (content?.measure ?? []).map((query) => ({
+        ...query,
+        family: "general",
+      })),
+      targets: { names: [entry.product.name], urls: [] },
+      createdAt: iso(),
+    };
+    state.sets.push(set);
+    const runs = measureProviders.map(
+      (provider) =>
+        startRun(state, set, { label: "B0", provider, repeats: autoRepeats })
+          .id,
+    );
+    finishJob(job, {
+      setId: set.id,
+      runIds: runs,
+      queries: set.queries.length,
+      failedProviders: {},
+    });
+  }
+  // 정비 후 측정: 정비 전 회차와 같은 질문 세트·조건으로 공급자마다 한 번씩 잰다.
+  function followUp(state: State, entry: Entry) {
+    const runs = state.runs.filter(
+      (run) => run.productId === entry.product.id && run.status !== "failed",
+    );
+    for (const provider of measureProviders) {
+      const before = runs
+        .filter(
+          (run) => run.planId === null && run.condition.provider === provider,
+        )
+        .sort((a, b) => b.id - a.id)[0];
+      const set = state.sets.find((value) => value.id === before?.setId);
+      if (!before || !set) continue;
+      const done = runs.filter(
+        (run) =>
+          run.setId === set.id &&
+          run.planId !== null &&
+          run.condition.provider === provider,
+      ).length;
+      startRun(state, set, {
+        label: `P${done + 1}`,
+        provider,
+        repeats: before.condition.repeats,
+      });
+    }
+  }
+  // 운영자 차례를 대신 진행한다. 그사이 운영자가 먼저 처리했으면 건너뛴다.
+  function operatorStep(
+    state: State,
+    task: Extract<Task, { kind: "operator" }>,
+  ) {
+    const entry = state.entries.find(
+      (value) => value.product.id === task.productId,
+    );
+    const plan = entry?.plans.find((value) => value.id === task.planId);
+    const store =
+      entry && state.shops.find((shop) => shop.id === entry.product.shopId);
+    if (!entry || !plan || !store) return;
+    if (task.step === "apply") {
+      if (plan.status === "approved")
+        startWrite(state, entry, store, plan, "apply", true);
+    } else if (task.step === "publish") {
+      if (plan.status !== "applied" || plan.publication.checked_at) return;
+      publish(plan, store, entry.product);
+      state.tasks.push({
+        kind: "operator",
+        step: "measure",
+        productId: entry.product.id,
+        planId: plan.id,
+        at: after("followUp"),
+      });
+    } else if (
+      plan.status === "applied" &&
+      !state.runs.some((run) => run.planId === plan.id)
+    )
+      followUp(state, entry);
+  }
+  // 시간이 다 된 작업을 끝낸다. 화면이 조회할 때와 끝날 시각에 확인한다. 끝낸 작업이 있으면 true.
   function tick(state: State) {
     const now = Date.now();
     const due = state.tasks.filter((task) => task.at <= now);
-    if (!due.length) return;
+    if (!due.length) return false;
     state.tasks = state.tasks.filter((task) => task.at > now);
     for (const task of due) {
+      if (task.kind === "verify") {
+        const store = state.shops.find((shop) => shop.id === task.shopId);
+        if (store?.managerStatus === "invited")
+          verifyStore(store, {
+            storeName: store.name,
+            storeId: store.externalId,
+          });
+        continue;
+      }
+      if (task.kind === "operator") {
+        operatorStep(state, task);
+        continue;
+      }
       if (task.kind === "measure") {
         const run = state.runs.find((value) => value.id === task.runId);
         const set = state.sets.find((value) => value.id === run?.setId);
@@ -814,10 +1097,17 @@ export function createVideoBackend({ instant = false } = {}) {
           store && findItem(store.platform, store.externalId, task.no);
         if (!store || !item) finishJob(job, {}, "browser_read_failed");
         else {
+          const known = state.entries.length;
           const entry = collect(state, store, item);
           job.productId = entry.product.id;
           finishJob(job, { productId: entry.product.id });
+          if (state.entries.length > known) afterCollect(state, entry);
         }
+      } else if (task.kind === "baseline") {
+        const entry = state.entries.find(
+          (value) => value.product.id === task.productId,
+        );
+        if (entry) setupBaseline(state, entry, job);
       } else if (task.kind === "catalog") {
         const store = state.shops.find((shop) => shop.id === task.shopId);
         if (store)
@@ -865,8 +1155,17 @@ export function createVideoBackend({ instant = false } = {}) {
         record(state, entry, plan, task.kind);
         store.writeVerifiedAt = iso();
         finishJob(job, { planStatus: plan.status });
+        if (task.kind === "apply" && task.auto)
+          state.tasks.push({
+            kind: "operator",
+            step: "publish",
+            productId: entry.product.id,
+            planId: plan.id,
+            at: after("publish"),
+          });
       }
     }
+    return true;
   }
   // AI 준비 작업의 단계. 화면의 진행 표시(자료 조사 → 필요한 정보 판단 → 정비안 만들기)에 쓴다.
   function stageOf(state: State, job: Job) {
@@ -890,6 +1189,7 @@ export function createVideoBackend({ instant = false } = {}) {
     return {
       ...entry.product,
       prepareJob: job ? stageOf(state, job) : null,
+      baselineJob: jobOf(state, entry.baselineJobId),
       automaticWritesEnabled: true,
     };
   }
@@ -923,6 +1223,7 @@ export function createVideoBackend({ instant = false } = {}) {
       finished.filter((run) => run.planId === null).map(key),
     );
     const job = jobOf(state, entry.prepareJobId);
+    const setup = jobOf(state, entry.baselineJobId);
     return {
       planId: plan?.id ?? null,
       planStatus: plan?.status ?? null,
@@ -940,6 +1241,13 @@ export function createVideoBackend({ instant = false } = {}) {
         followUp: finished.some(
           (run) => run.planId !== null && baselines.has(key(run)),
         ),
+        setup: setup
+          ? {
+              status: setup.status,
+              stale: false,
+              errorCode: setup.errorCode,
+            }
+          : null,
       },
     };
   }
@@ -1329,18 +1637,17 @@ export function createVideoBackend({ instant = false } = {}) {
             "운영자만 권한을 확인할 수 있습니다.",
           );
         store.managerStatus = status;
-        if (status === "verified") {
-          store.delegatedIdentity = {
-            storeName: identity?.storeName || store.name,
-            storeId: identity?.storeId || undefined,
-            verifiedAt: iso(),
-          };
-          store.readVerifiedAt = iso();
-          store.browserSession = { status: "ok", checkedAt: iso() };
-        } else if (status === "revoked") {
+        if (status === "verified") verifyStore(store, identity);
+        else if (status === "revoked") {
           store.delegatedIdentity = null;
           store.browserSession = null;
-        }
+        } else if (current.role !== "admin")
+          // 판매자가 권한을 줬다고 알리면 잠시 뒤 운영자 확인을 마친 것으로 넘긴다.
+          state.tasks.push({
+            kind: "verify",
+            shopId: store.id,
+            at: after("verify"),
+          });
         return storeView(store);
       }, 600),
     requestCatalog: (id) =>
@@ -1575,45 +1882,7 @@ export function createVideoBackend({ instant = false } = {}) {
           invalid("회차 이름은 영문·숫자로 입력해 주세요.");
         const set =
           state.sets.find((value) => value.id === setId) ?? notFound();
-        const entry = entryOf(state, set.productId);
-        const applied = [...entry.plans]
-          .sort((a, b) => b.id - a.id)
-          .find((plan) => ["applied", "manual_recorded"].includes(plan.status));
-        const store = shopOf(state, entry.product.shopId);
-        const job = newJob(
-          state,
-          "measure",
-          store.id,
-          entry.product.id,
-          applied?.id ?? null,
-        );
-        const repeats = Math.max(1, Math.min(5, input.repeats || 3));
-        const run: MeasureRun = {
-          id: next(state),
-          setId,
-          productId: set.productId,
-          label: input.label,
-          status: "running",
-          condition: {
-            provider: input.provider,
-            model: measureModels[input.provider],
-            toolOptions: measureToolOptions,
-            repeats,
-          },
-          snapshotHash: entry.product.snapshotHash,
-          planId: applied?.id ?? null,
-          createdAt: iso(),
-          finishedAt: null,
-          job,
-          summary: summarizeRun(set.queries, repeats, null),
-        };
-        state.runs.push(run);
-        state.tasks.push({
-          kind: "measure",
-          runId: run.id,
-          at: after("measure"),
-        });
-        return run;
+        return startRun(state, set, input);
       }),
     compareRuns: (before, after) =>
       read((state) => {
@@ -1799,34 +2068,20 @@ export function createVideoBackend({ instant = false } = {}) {
         approve(plan!, store, command.fields);
         plan!.approval!.editorConversionConfirmed =
           command.editorConversionConfirmed ?? false;
+        // 판매자가 승인하면 잠시 뒤 운영자 확인을 거쳐 반영을 시작한다.
+        if (viewer(state)?.role !== "admin")
+          state.tasks.push({
+            kind: "operator",
+            step: "apply",
+            productId: entry.product.id,
+            planId: plan!.id,
+            at: after("review"),
+          });
         return;
       case "apply":
-      case "rollback": {
-        if (
-          command.action === "apply" &&
-          approvedChanges(plan!).some((change) => change.method === "manual")
-        ) {
-          plan!.status = "manual_required";
-          return;
-        }
-        if (command.action === "apply") plan!.status = "applying";
-        const job = newJob(
-          state,
-          command.action,
-          store.id,
-          entry.product.id,
-          plan!.id,
-        );
-        entry.planJobs[plan!.id] = job.id;
-        state.tasks.push({
-          kind: command.action,
-          jobId: job.id,
-          productId: entry.product.id,
-          planId: plan!.id,
-          at: after(command.action),
-        });
+      case "rollback":
+        startWrite(state, entry, store, plan!, command.action);
         return;
-      }
       case "verify":
         return;
       case "publication":
@@ -2067,14 +2322,81 @@ export function createVideoBackend({ instant = false } = {}) {
     });
     return provider === "kakao" ? "/signup/kakao-email" : "/signup/terms";
   }
-  // 다른 탭(예: 운영자 창)에서 자료가 바뀌면 알린다. 화면은 조회를 새로 받는다.
+  // 자료가 바뀌면 알린다. 화면은 조회를 새로 받는다.
+  // 다른 탭(예: 운영자 창)은 storage 이벤트로, 이 탭은 시간이 다 된 작업을 끝낼 때 알린다.
   function onChange(callback: () => void) {
+    listeners.add(callback);
     const listener = (event: StorageEvent) => {
-      if (event.key === stateKey || event.key === null) callback();
+      if (event.key !== stateKey && event.key !== null) return;
+      const state = parseState(event.newValue);
+      if (state) schedule(state);
+      callback();
     };
     window.addEventListener("storage", listener);
-    return () => window.removeEventListener("storage", listener);
+    return () => {
+      listeners.delete(callback);
+      window.removeEventListener("storage", listener);
+    };
   }
+  // 새로고침하면 진행 중이던 작업의 끝나는 시각을 다시 잡는다.
+  if (!instant) {
+    const saved = parseState(readRaw() ?? memory);
+    if (saved) schedule(saved);
+  }
+  const storeAddress = (platform: Platform, id: string) =>
+    platform === "smartstore"
+      ? `https://smartstore.naver.com/${id}`
+      : `https://${id}.cafe24.com`;
+  // 화면이 미리 채우는 값. 영상 시연에서만 쓴다. 고르기만 하면 다음 단계로 간다.
+  const hints = {
+    publicUrl: publicProductUrl,
+    measureExample,
+    // 로그인 칸 자동 완성. 첫 계정(누리결 사장님)을 미리 채운다.
+    accounts: videoAccounts.map(({ email, password, label }) => ({
+      email,
+      password,
+      label,
+    })),
+    // 새 가입 시연 계정.
+    signup: { email: "hello@sodamstudio.kr", password: "sodam2026!" },
+    diagnosisUrl: publicProductUrl("cafe24", "nurigyeol", "24"),
+    // 아직 아무도 등록하지 않은 시연 스토어 주소.
+    storeUrls: () =>
+      peek((state) =>
+        knownStores
+          .filter(
+            (known) =>
+              !state.shops.some(
+                (shop) =>
+                  shop.platform === known.platform &&
+                  shop.externalId === known.externalId,
+              ),
+          )
+          .map((known) => storeAddress(known.platform, known.externalId)),
+      ),
+    // 이 스토어에서 아직 불러오지 않은 상품.
+    products: (storeId: number) =>
+      peek((state) => {
+        const store = state.shops.find((shop) => shop.id === storeId);
+        if (!store) return [];
+        return catalogItems
+          .filter(
+            (item) =>
+              item.platform === store.platform &&
+              item.shop === store.externalId &&
+              !state.entries.some(
+                (entry) =>
+                  entry.product.shopId === store.id &&
+                  entry.product.externalId === item.no,
+              ),
+          )
+          .map((item) => ({ no: item.no, name: contents[item.content].name }));
+      }),
+    // AI 질문의 예시 답변.
+    answer: (productName: string, field: string) =>
+      Object.values(contents).find((item) => item.name === productName)
+        ?.answers[field as FactKey],
+  };
   return {
     auth,
     account,
@@ -2082,8 +2404,7 @@ export function createVideoBackend({ instant = false } = {}) {
     social,
     onChange,
     reset: resetVideoDemo,
-    // 화면이 미리 채우는 값. 영상 시연에서만 쓴다.
-    hints: { publicUrl: publicProductUrl, measureExample },
+    hints,
   };
 }
 export type VideoBackend = ReturnType<typeof createVideoBackend>;

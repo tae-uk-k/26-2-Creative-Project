@@ -104,9 +104,12 @@ describe("영상 시연 자료", () => {
     expect(validChanges(workspace, plan)).toBe(true);
   });
 
-  it("스토어 등록부터 위임 확인·불러오기·AI 정비·반영·측정까지 이어진다", async () => {
+  it("판매자 화면만으로 등록·자동 권한 확인·불러오기·AI 정비·자동 반영·보고서까지 이어진다", async () => {
     const backend = createVideoBackend({ instant: true });
     await loginAs(backend, "nurigyeol");
+    expect(backend.hints.storeUrls()).toEqual([
+      "https://smartstore.naver.com/nurigyeol",
+    ]);
     const store = await backend.gateway.addStore({
       storeUrl: "https://smartstore.naver.com/nurigyeol",
     });
@@ -120,28 +123,22 @@ describe("영상 시연 자료", () => {
     await expect(
       backend.gateway.addStore({ storeUrl: "smartstore.naver.com/nurigyeol" }),
     ).rejects.toMatchObject({ status: 409 });
-    await backend.gateway.manager(store.id, "invited");
-    await expect(
-      backend.gateway.importProduct(store.id, { externalId: "9472810365" }),
-    ).rejects.toMatchObject({ status: 409 });
-
-    // 운영자가 위임을 확인한다.
-    await backend.auth.logout();
-    await loginAs(backend, "operator");
-    await expect(
-      backend.gateway.operatorShops({
-        page: 1,
-        query: "",
-        managerStatus: "invited",
-      }),
-    ).resolves.toMatchObject({ total: 2 });
-    await backend.gateway.manager(store.id, "verified", {
-      storeName: "누리결 스마트스토어",
+    expect(
+      (await backend.gateway.manager(store.id, "invited")).managerStatus,
+    ).toBe("invited");
+    // 시험은 지연이 없어 다음 조회에서 운영자 확인이 끝난다(영상에서는 4초 뒤).
+    expect(await backend.gateway.store(store.id)).toMatchObject({
+      managerStatus: "verified",
+      delegatedIdentity: { storeName: "누리결 스마트스토어" },
     });
+    expect(backend.hints.products(store.id).map((item) => item.no)).toEqual([
+      "9472810365",
+      "9472810412",
+      "9472810588",
+      "9472810631",
+    ]);
 
-    // 사장님이 상품을 불러오고 AI 정비안을 승인한다.
-    await backend.auth.logout();
-    await loginAs(backend, "nurigyeol");
+    // 상품을 불러오면 정비 전 자동 진단과 AI 조사가 함께 시작한다.
     const unknown = await backend.gateway.importProduct(store.id, {
       externalId: "123",
     });
@@ -159,17 +156,21 @@ describe("영상 시연 자료", () => {
     const productId = Number(job.result.productId);
     let workspace = await backend.gateway.workspace(store.id, productId);
     expect(workspace.product.externalId).toBe("9472810365");
-    workspace = await run(backend, workspace, {
-      action: "prepare",
-      sourceUrls: [],
-    });
-    expect(workspace.product.prepareJob?.status).toBe("running");
-    workspace = await backend.gateway.workspace(store.id, productId);
+    expect(workspace.product.prepareJob?.status).toBe("succeeded");
+    expect(workspace.product.baselineJob?.status).toBe("succeeded");
+    const baseline = await backend.gateway.measureRuns(productId);
+    expect(
+      baseline.map((value) => [value.label, value.condition.provider]),
+    ).toEqual([
+      ["B0", "gemini"],
+      ["B0", "openai"],
+    ]);
     let plan = latestPlan(workspace)!;
     expect(plan.questions.map((question) => question.field)).toEqual([
       "care",
       "origin",
     ]);
+    expect(backend.hints.answer(workspace.product.name, "origin")).toBe("중국");
     workspace = await run(backend, workspace, {
       action: "answers",
       answers: contents.tumbler.answers,
@@ -192,43 +193,73 @@ describe("영상 시연 자료", () => {
     });
     expect(latestPlan(workspace)?.status).toBe("approved");
 
-    // 운영자가 반영하고 공개 페이지를 확인한 뒤 정비 후 측정을 한다.
-    await backend.auth.logout();
+    // 운영자 차례(반영 → 공개 확인 → 정비 후 측정)가 조회할 때마다 한 단계씩 자동으로 진행된다.
+    const status = async () =>
+      latestPlan(await backend.gateway.workspace(store.id, productId))!;
+    expect((await status()).status).toBe("applying");
+    expect((await status()).status).toBe("applied");
+    expect((await status()).publication.checked_at).toBeTruthy();
+    await status(); // 정비 후 측정 시작
+    const runs = await backend.gateway.measureRuns(productId);
+    const after = runs.filter((value) => value.planId === plan.id);
+    expect(after.map((value) => [value.label, value.status])).toEqual([
+      ["P1", "completed"],
+      ["P1", "completed"],
+    ]);
+    expect(after[0].summary.totals.valid).toBe(25);
+    const pairs = reportPairs(runs);
+    expect(pairs).toHaveLength(2);
+    expect(pairs[0].after.summary.totals.rates.identified!).toBeGreaterThan(
+      pairs[0].before.summary.totals.rates.identified!,
+    );
+    const [summary] = (
+      await backend.gateway.products(store.id, { page: 1, query: "" })
+    ).items;
+    expect(summary.summary?.measure.followUp).toBe(true);
+    expect(summary.summary?.published).toBe(true);
+  });
+
+  it("처음 자료의 운영자 작업은 자동으로 진행하지 않는다", async () => {
+    const backend = createVideoBackend({ instant: true });
     await loginAs(backend, "operator");
-    workspace = await backend.gateway.workspace(store.id, productId);
+    const tasks = await backend.gateway.operatorTasks();
+    const execute = tasks.find((task) => task.next === "execute")!;
+    let workspace = await backend.gateway.workspace(
+      execute.shopId,
+      execute.productId,
+    );
+    for (let index = 0; index < 3; index += 1)
+      workspace = await backend.gateway.workspace(
+        execute.shopId,
+        execute.productId,
+      );
+    expect(latestPlan(workspace)?.status).toBe("approved");
     workspace = await run(backend, workspace, {
       action: "apply",
-      planId: plan.id,
+      planId: execute.planId,
     });
     expect(latestPlan(workspace)?.status).toBe("applying");
-    workspace = await backend.gateway.workspace(store.id, productId);
-    expect(latestPlan(workspace)?.status).toBe("applied");
-    expect(workspace.writes).toHaveLength(1);
-    workspace = await run(backend, workspace, {
-      action: "publication",
-      planId: plan.id,
-      pcUrl: "https://smartstore.naver.com/nurigyeol/products/10284731562",
-      mobileUrl:
-        "https://m.smartstore.naver.com/nurigyeol/products/10284731562",
-      pcMatches: true,
-      mobileMatches: true,
-      note: "확인",
+    for (let index = 0; index < 3; index += 1)
+      workspace = await backend.gateway.workspace(
+        execute.shopId,
+        execute.productId,
+      );
+    // 운영자가 직접 반영하면 공개 확인은 운영자가 기록한다.
+    expect(latestPlan(workspace)).toMatchObject({
+      status: "applied",
+      publication: {},
     });
-    expect(latestPlan(workspace)?.publication.checked_at).toBeTruthy();
-    const set = await backend.gateway.createMeasureSet(productId, {
-      name: "기본 질문",
-      queries: contents.tumbler.measure,
-    });
-    const measured = await backend.gateway.runMeasure(set.id, {
-      label: "P1",
-      provider: "openai",
-      repeats: 3,
-    });
-    expect(measured).toMatchObject({ status: "running", planId: plan.id });
-    const [finished] = await backend.gateway.measureRuns(productId);
-    expect(finished.status).toBe("completed");
-    expect(finished.summary.totals.valid).toBe(15);
-    expect(finished.summary.totals.rates.identified).toBeGreaterThan(0.3);
+    const [store] = (
+      await backend.gateway.operatorShops({
+        page: 1,
+        query: "",
+        managerStatus: "invited",
+      })
+    ).shops;
+    expect(store.name).toBe("포레담 티하우스");
+    expect((await backend.gateway.store(store.id)).managerStatus).toBe(
+      "invited",
+    );
   });
 
   it("가입 인증과 탈퇴가 시연 자료 안에서 끝난다", async () => {
