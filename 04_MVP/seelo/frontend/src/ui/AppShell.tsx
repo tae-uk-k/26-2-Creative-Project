@@ -25,6 +25,8 @@ export function AppShell({
     persona: "seller" | "operator";
     onPersona: (persona: "seller" | "operator") => void;
     onRestart: () => void;
+    // 실제 서비스의 둘러보기. 소개 화면 대신 끝내기를 둔다.
+    onEnd?: () => void;
   };
 }) {
   const seller: NavItem[] = [
@@ -54,7 +56,9 @@ export function AppShell({
       </a>
       {demo && (
         <div className={styles.demo} role="note">
-          <span className={styles.demoLabel}>시연</span>
+          <span className={styles.demoLabel}>
+            {demo.onEnd ? "둘러보기 중" : "시연"}
+          </span>
           <div
             className={styles.persona}
             role="group"
@@ -71,9 +75,6 @@ export function AppShell({
               </button>
             ))}
           </div>
-          <Link className={styles.demoLink} to="/">
-            소개 화면
-          </Link>
           <button
             type="button"
             className={styles.demoLink}
@@ -81,6 +82,19 @@ export function AppShell({
           >
             처음부터
           </button>
+          {demo.onEnd ? (
+            <button
+              type="button"
+              className={styles.demoEnd}
+              onClick={demo.onEnd}
+            >
+              끝내기
+            </button>
+          ) : (
+            <Link className={styles.demoLink} to="/">
+              소개 화면
+            </Link>
+          )}
         </div>
       )}
       <header className={styles.bar}>

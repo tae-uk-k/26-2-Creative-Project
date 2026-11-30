@@ -48,7 +48,7 @@ export function createHttpGateway(client: ApiClient): CommerceGateway {
       throw new ApiError(
         409,
         "CONTRACT_MISMATCH",
-        "스토어·상품·정비안의 연결이 일치하지 않습니다.",
+        "스토어·상품·정비안이 서로 맞지 않아요.",
       );
     const latest = [...plans].sort((left, right) => right.id - left.id)[0];
     const { writes } = latest
@@ -193,7 +193,7 @@ export function createHttpGateway(client: ApiClient): CommerceGateway {
         throw new ApiError(
           409,
           "CONTRACT_MISMATCH",
-          "카페24 인증 주소를 확인하지 못했습니다.",
+          "카페24 연결 주소를 확인하지 못했어요.",
         );
       return result;
     },
@@ -218,7 +218,7 @@ export function createHttpGateway(client: ApiClient): CommerceGateway {
         throw new ApiError(
           409,
           "CONTRACT_MISMATCH",
-          "다른 스토어의 상품 응답을 표시하지 않습니다.",
+          "다른 스토어의 상품이라 보여 주지 않아요.",
         );
       return {
         items: result.products,
@@ -244,7 +244,7 @@ export function createHttpGateway(client: ApiClient): CommerceGateway {
           throw new ApiError(
             409,
             "CONTRACT_MISMATCH",
-            "수집 작업 응답이 이 스토어와 일치하지 않습니다.",
+            "불러온 작업이 이 스토어 것이 아니에요.",
           );
         return { kind: "job", job: result.job };
       }

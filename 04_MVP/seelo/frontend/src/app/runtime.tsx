@@ -24,9 +24,11 @@ const isCommerce = (query: { queryKey: readonly unknown[] }) =>
 // api: 실제 서버, demo: 메모리 시연(시연 띠로 화면 전환), video: 영상 촬영용 시연(가짜 로그인·저장 유지).
 export type RuntimeMode = "api" | "demo" | "video";
 // video 모드는 시연 자료(video-gateway)를 따로 불러와 넘긴다. 실제 서비스 번들에 시연 자료를 넣지 않는다.
+// tour: 실제 서비스에서 '둘러보기'를 누른 방문자. demo 모드와 같은 메모리 자료를 쓰고 시연 띠에 끝내기를 둔다.
 export function createRuntime(
   mode: RuntimeMode,
   videoBackend: VideoBackend | null = null,
+  options: { tour?: boolean } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -60,6 +62,7 @@ export function createRuntime(
   });
   return {
     mode,
+    tour: mode === "demo" && Boolean(options.tour),
     queryClient,
     auth: video?.auth ?? createAuthApi(client),
     account:
@@ -95,11 +98,7 @@ function demoAccountApi(): AccountApi {
       passwordChangeSchema.parse(input);
     },
     remove: async () => {
-      throw new ApiError(
-        409,
-        "DEMO_ONLY",
-        "시연 모드에서는 탈퇴하지 않습니다.",
-      );
+      throw new ApiError(409, "DEMO_ONLY", "둘러보기에서는 탈퇴할 수 없어요.");
     },
   };
 }
@@ -164,9 +163,34 @@ function storePersona(persona: DemoPersona | null) {
   }
 }
 // 시연 자료와 화면 선택을 모두 처음 상태로 돌린다.
-export function restartDemo() {
+export function restartDemo(tour = false) {
   storePersona(null);
-  window.location.assign("/home");
+  window.location.assign(tour ? "/home?tour=1" : "/home");
+}
+// 둘러보기: 가입하지 않은 방문자가 실제 화면을 메모리 자료로 써 본다. 서버에는 아무것도 보내지 않는다.
+// 새로고침해도 이어지도록 세션 저장소에 남긴다. 저장소를 못 쓰면 주소의 ?tour=1로만 들어온다.
+const tourKey = "seelo-tour";
+export function tourRequested(search: string): boolean {
+  const asked = new URLSearchParams(search).get("tour") === "1";
+  try {
+    if (asked) sessionStorage.setItem(tourKey, "1");
+    return asked || sessionStorage.getItem(tourKey) === "1";
+  } catch {
+    return asked;
+  }
+}
+export function startTour() {
+  storePersona(null);
+  window.location.assign("/home?tour=1");
+}
+export function endTour(path = "/") {
+  storePersona(null);
+  try {
+    sessionStorage.removeItem(tourKey);
+  } catch {
+    // 저장소를 못 쓰면 주소에 ?tour=1이 없는 것만으로 끝난다.
+  }
+  window.location.assign(path);
 }
 export function useSession() {
   const runtime = useRuntime();

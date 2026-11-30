@@ -15,6 +15,7 @@ import { consumeOAuthReturn, safeReturnTo } from "../api/auth";
 import { useStores } from "./commerce";
 import {
   acceptSession,
+  endTour,
   restartDemo,
   switchDemoPersona,
   useRuntime,
@@ -102,7 +103,8 @@ function ShellLayout() {
                 void switchDemoPersona(runtime, persona).then(() =>
                   navigate(persona === "operator" ? "/operator" : "/home"),
                 ),
-              onRestart: restartDemo,
+              onRestart: () => restartDemo(runtime.tour),
+              onEnd: runtime.tour ? () => endTour("/") : undefined,
             }
           : undefined
       }
@@ -112,14 +114,20 @@ function ShellLayout() {
 // 로그인 전에는 랜딩, 로그인했으면 홈으로 간다. 시연·영상 모드는 발표용으로 랜딩을 그대로 보여 준다.
 // 로그인한 사용자가 주소를 직접 열면 앱으로 보낸다. 머리글 로고로 들어오면 랜딩을 그대로 보여 준다.
 function Root() {
-  const { mode } = useRuntime();
+  const { mode, tour } = useRuntime();
   const session = useSession();
   const location = useLocation();
   const fromLogo =
     (location.state as { landing?: boolean } | null)?.landing === true;
   if (mode === "api" && session.data && !fromLogo)
     return <Navigate to="/home" replace />;
-  return <LandingPage signedIn={Boolean(session.data)} />;
+  // 둘러보기는 실제 서비스에서 로그인하지 않은 방문자에게만 보인다. 발표용 시연 빌드에는 없다.
+  const tourState = tour
+    ? "active"
+    : mode === "api" && !session.data
+      ? "available"
+      : "off";
+  return <LandingPage signedIn={Boolean(session.data)} tour={tourState} />;
 }
 // 영상 시연을 처음 상태로 돌린다. 자료·로그인을 지우고 소개 화면으로 간다.
 function VideoReset() {

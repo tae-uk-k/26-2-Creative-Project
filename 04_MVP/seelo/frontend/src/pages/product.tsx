@@ -21,6 +21,7 @@ import {
   workspacePhase,
   type ProductPhase,
 } from "../commerce/progress";
+import { demoAnswers } from "../commerce/demo-gateway";
 import { changeBrief } from "../commerce/machine";
 import { reportPairs } from "../commerce/report";
 import {
@@ -37,6 +38,7 @@ import {
   generateSchema,
   unavailableReasons,
   type Command,
+  type FactKey,
   type Plan,
   type Workspace,
 } from "../commerce/schemas";
@@ -537,8 +539,9 @@ function ChangeChips({ plan, admin }: { plan: Plan; admin: boolean }) {
   );
 }
 function QuestionsCard({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
-  // 영상 시연은 상품에 맞는 예시 답변을 미리 채운다. 확인하고 저장만 누른다.
-  const video = useRuntime().video;
+  // 영상 시연·시연·둘러보기는 예시 답변을 미리 채운다. 확인하고 저장만 누른다.
+  const { video, mode } = useRuntime();
+  const demo = mode === "demo";
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = formValues(event.currentTarget);
@@ -573,10 +576,13 @@ function QuestionsCard({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
                     ? "숫자와 단위를 함께 적어 주세요 (예: 30g)"
                     : undefined
                 }
-                defaultValue={video?.hints.answer(
-                  ctx.workspace.product.name,
-                  question.field,
-                )}
+                defaultValue={
+                  video?.hints.answer(
+                    ctx.workspace.product.name,
+                    question.field,
+                  ) ??
+                  (demo ? demoAnswers[question.field as FactKey] : undefined)
+                }
               />
             </div>
           ))}

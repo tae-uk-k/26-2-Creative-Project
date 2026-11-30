@@ -35,8 +35,35 @@
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
+/* 둘러보기: 가입 없이 시연 자료로 화면을 써 본다. 로그인 버튼 옆의 보조 버튼. */
+.landing .header-tour {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  color: #191f28;
+  background: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.landing .header-tour:hover {
+  background: #f2f4f6;
+}
+.landing button.header-login {
+  border: 0;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
 @media (max-width: 38rem) {
-  .landing .header-login {
+  .landing .header-login,
+  .landing .header-tour {
     min-height: 2.25rem;
     padding: 0 0.75rem;
     font-size: 0.82rem;
@@ -45,6 +72,12 @@
 /* 로그인 버튼이 들어가 좁은 화면에서 메뉴가 두 줄이 된다. 마지막 메뉴는 본문 순서로 닿는다. */
 @media (max-width: 25rem) {
   .landing .header-content nav a:nth-child(3) {
+    display: none;
+  }
+}
+/* 둘러보기 버튼까지 들어간 아주 좁은 화면(320px대)은 첫 메뉴만 남긴다. */
+@media (max-width: 22.5rem) {
+  .landing .header-content nav a:nth-child(2) {
     display: none;
   }
 }

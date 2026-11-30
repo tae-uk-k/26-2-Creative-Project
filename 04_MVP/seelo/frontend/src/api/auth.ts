@@ -16,7 +16,7 @@ const email = z
   .pipe(z.email("이메일 형식을 확인해 주세요."));
 const password = z
   .string()
-  .min(8, "비밀번호는 8자 이상이어야 합니다.")
+  .min(8, "비밀번호는 8자 이상이어야 해요.")
   .max(128)
   .regex(/[a-zA-Z]/, "영문을 포함해 주세요.")
   .regex(/[0-9]/, "숫자를 포함해 주세요.");
@@ -33,7 +33,7 @@ export const signupSchema = z
     agreePrivacy: z.literal(true, "개인정보 처리에 동의해 주세요."),
   })
   .refine((value) => value.password === value.passwordConfirm, {
-    message: "비밀번호가 서로 다릅니다.",
+    message: "비밀번호가 서로 달라요.",
     path: ["passwordConfirm"],
   });
 export const resetSchema = z
@@ -43,7 +43,7 @@ export const resetSchema = z
     passwordConfirm: z.string(),
   })
   .refine((value) => value.password === value.passwordConfirm, {
-    message: "비밀번호가 서로 다릅니다.",
+    message: "비밀번호가 서로 달라요.",
     path: ["passwordConfirm"],
   });
 const ticketSchema = z.object({ mailTicket: z.string() });

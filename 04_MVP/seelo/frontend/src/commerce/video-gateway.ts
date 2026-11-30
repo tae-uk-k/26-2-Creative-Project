@@ -156,7 +156,7 @@ const fingerprint = (value: string) => {
   return result.toString(16).padStart(64, "0");
 };
 const notFound = (): never => {
-  throw new ApiError(404, "NOT_FOUND", "대상을 찾을 수 없습니다.");
+  throw new ApiError(404, "NOT_FOUND", "찾을 수 없어요.");
 };
 const invalid = (message: string): never => {
   throw new ApiError(422, "COMMERCE_INVALID", message);
@@ -1519,8 +1519,7 @@ export function createVideoBackend({ instant = false } = {}) {
   };
   const ownerCheck = (state: State, store: Store) => {
     const current = viewer(state);
-    if (!current)
-      throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+    if (!current) throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
     if (current.role !== "admin" && store.ownerId !== current.id) notFound();
     return current;
   };
@@ -1543,7 +1542,7 @@ export function createVideoBackend({ instant = false } = {}) {
       write((state) => {
         const current = viewer(state);
         if (!current)
-          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
         const parsed = storeInputSchema.parse(input);
         let platform = parsed.platform;
         let externalId = parsed.externalId;
@@ -1576,7 +1575,7 @@ export function createVideoBackend({ instant = false } = {}) {
           !/^[a-z0-9][a-z0-9_-]{1,49}$/.test(externalId)
         )
           invalid(
-            "주소로 스토어를 판별하지 못했습니다. 플랫폼과 스토어 ID를 입력해 주세요.",
+            "주소로 스토어를 알아보지 못했어요. 플랫폼과 스토어 ID를 입력해 주세요.",
           );
         const shopNo = parsed.shopNo ?? 1;
         // 서버와 같은 기준(uq_commerce_shop): 같은 계정 안에서만 중복을 막는다.
@@ -1592,7 +1591,7 @@ export function createVideoBackend({ instant = false } = {}) {
           throw new ApiError(
             409,
             "COMMERCE_DUPLICATE",
-            "이미 등록한 스토어입니다.",
+            "이미 연결한 스토어예요.",
           );
         const known = knownStores.find(
           (value) =>
@@ -1627,7 +1626,7 @@ export function createVideoBackend({ instant = false } = {}) {
           throw new ApiError(
             403,
             "FORBIDDEN",
-            "운영자만 권한을 확인할 수 있습니다.",
+            "운영자만 권한을 확인할 수 있어요.",
           );
         store.managerStatus = status;
         if (status === "verified") verifyStore(store, identity);
@@ -1651,7 +1650,7 @@ export function createVideoBackend({ instant = false } = {}) {
           throw new ApiError(
             409,
             "COMMERCE_NOT_CONNECTED",
-            "관리자 권한 확인이 필요합니다.",
+            "관리자 권한 확인이 먼저 필요해요.",
           );
         const job = newJob(state, "catalog", store.id);
         state.tasks.push({
@@ -1715,7 +1714,7 @@ export function createVideoBackend({ instant = false } = {}) {
     operatorShops: ({ page, query, managerStatus }) =>
       read((state) => {
         if (viewer(state)?.role !== "admin")
-          throw new ApiError(403, "FORBIDDEN", "관리자만 볼 수 있습니다.");
+          throw new ApiError(403, "FORBIDDEN", "관리자만 볼 수 있어요.");
         const items = state.shops
           .filter(
             (shop) =>
@@ -1765,7 +1764,7 @@ export function createVideoBackend({ instant = false } = {}) {
     operatorTasks: () =>
       read((state) => {
         if (viewer(state)?.role !== "admin")
-          throw new ApiError(403, "FORBIDDEN", "관리자만 볼 수 있습니다.");
+          throw new ApiError(403, "FORBIDDEN", "관리자만 볼 수 있어요.");
         return state.entries.flatMap((entry) => {
           const store = shopOf(state, entry.product.shopId);
           return entry.plans
@@ -1870,7 +1869,7 @@ export function createVideoBackend({ instant = false } = {}) {
     runMeasure: (setId, input) =>
       write((state) => {
         if (viewer(state)?.role !== "admin")
-          throw new ApiError(403, "FORBIDDEN", "운영자만 측정할 수 있습니다.");
+          throw new ApiError(403, "FORBIDDEN", "운영자만 측정할 수 있어요.");
         if (!/^[A-Za-z0-9_-]{1,20}$/.test(input.label))
           invalid("회차 이름은 영문·숫자로 입력해 주세요.");
         const set =
@@ -1886,7 +1885,7 @@ export function createVideoBackend({ instant = false } = {}) {
           left.condition.provider !== right.condition.provider ||
           left.condition.repeats !== right.condition.repeats
         )
-          invalid("같은 질문 세트·측정 조건끼리만 비교합니다.");
+          invalid("같은 질문 세트와 측정 조건끼리만 비교할 수 있어요.");
         return {
           before: left,
           after: right,
@@ -1936,7 +1935,7 @@ export function createVideoBackend({ instant = false } = {}) {
           throw new ApiError(
             409,
             "COMMERCE_NOT_CONNECTED",
-            "관리자 권한 확인이 필요합니다.",
+            "관리자 권한 확인이 먼저 필요해요.",
           );
         let no: string | undefined;
         if ("externalId" in target) no = target.externalId;
@@ -2102,7 +2101,7 @@ export function createVideoBackend({ instant = false } = {}) {
     new ApiError(
       401,
       "INVALID_CREDENTIALS",
-      "이메일 또는 비밀번호가 맞지 않습니다.",
+      "이메일 또는 비밀번호가 맞지 않아요.",
     );
   const createUser = (
     state: State,
@@ -2126,7 +2125,7 @@ export function createVideoBackend({ instant = false } = {}) {
     me: async () => {
       const current = use((state) => user(state));
       if (!current)
-        throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+        throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
       return publicUser(current);
     },
     login: async (input) => {
@@ -2158,7 +2157,7 @@ export function createVideoBackend({ instant = false } = {}) {
             (item) => !item.deleted && item.email === value.email,
           )
         )
-          throw new ApiError(409, "EMAIL_TAKEN", "이미 가입한 이메일입니다.");
+          throw new ApiError(409, "EMAIL_TAKEN", "이미 가입한 이메일이에요.");
         state.signup = { email: value.email, password: value.password };
       });
       return { mailTicket: "video-mail", email: value.email };
@@ -2170,7 +2169,7 @@ export function createVideoBackend({ instant = false } = {}) {
           throw new ApiError(
             400,
             "INVALID_TOKEN",
-            "인증 링크가 만료됐습니다. 다시 가입해 주세요.",
+            "인증 링크가 만료됐어요. 다시 가입해 주세요.",
           );
         const value = createUser(
           state,
@@ -2206,7 +2205,7 @@ export function createVideoBackend({ instant = false } = {}) {
       await sleep(200);
       const social = use((state) => state.social);
       if (!social)
-        throw new ApiError(404, "NOT_FOUND", "진행 중인 소셜 가입이 없습니다.");
+        throw new ApiError(404, "NOT_FOUND", "진행 중인 소셜 가입이 없어요.");
       return {
         provider: social.provider,
         email: social.email,
@@ -2220,16 +2219,12 @@ export function createVideoBackend({ instant = false } = {}) {
       const created = use((state) => {
         const social = state.social;
         if (!social)
-          throw new ApiError(
-            404,
-            "NOT_FOUND",
-            "진행 중인 소셜 가입이 없습니다.",
-          );
+          throw new ApiError(404, "NOT_FOUND", "진행 중인 소셜 가입이 없어요.");
         const email = (social.email ?? input.email ?? "").trim().toLowerCase();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
           throw new ApiError(422, "VALIDATION", "이메일 형식을 확인해 주세요.");
         if (state.users.some((item) => !item.deleted && item.email === email))
-          throw new ApiError(409, "EMAIL_TAKEN", "이미 가입한 이메일입니다.");
+          throw new ApiError(409, "EMAIL_TAKEN", "이미 가입한 이메일이에요.");
         state.social = null;
         return createUser(state, email, "", social.provider);
       });
@@ -2242,7 +2237,7 @@ export function createVideoBackend({ instant = false } = {}) {
       await sleep(120);
       const current = use((state) => user(state));
       if (!current)
-        throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+        throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
       return {
         email: current.email,
         provider: current.provider,
@@ -2256,12 +2251,12 @@ export function createVideoBackend({ instant = false } = {}) {
       use((state) => {
         const current = user(state);
         if (!current)
-          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
         if (current.password !== value.currentPassword)
           throw new ApiError(
             400,
             "INVALID_PASSWORD",
-            "지금 비밀번호가 맞지 않습니다.",
+            "지금 비밀번호가 맞지 않아요.",
           );
         current.password = value.newPassword;
       });
@@ -2278,7 +2273,7 @@ export function createVideoBackend({ instant = false } = {}) {
       use((state) => {
         const current = user(state);
         if (!current)
-          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+          throw new ApiError(401, "UNAUTHORIZED", "로그인이 필요해요.");
         current.deleted = true;
         const shops = state.shops
           .filter((shop) => shop.ownerId === current.id)

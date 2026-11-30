@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
 import { Link } from "react-router-dom";
+import { endTour, startTour } from "../../app/runtime";
 import base from "./landing-base.css?inline";
 import dark from "./landing-dark.css?inline";
 import extra from "./landing-app.css?inline";
@@ -21,7 +22,14 @@ function useLandingStyle() {
     };
   }, []);
 }
-export function LandingPage({ signedIn }: { signedIn: boolean }) {
+export function LandingPage({
+  signedIn,
+  tour = "off",
+}: {
+  signedIn: boolean;
+  // available: 둘러보기 버튼, active: 둘러보는 중(계속하기·로그인하면 끝냄), off: 표시 안 함
+  tour?: "available" | "active" | "off";
+}) {
   useLandingStyle();
   return (
     <div className="landing" id="top">
@@ -38,9 +46,29 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             <a href="#workflow">이용 방법</a>
             <a href="#channels">지원 쇼핑몰</a>
           </nav>
-          <Link className="header-login" to={signedIn ? "/home" : "/login"}>
-            {signedIn ? "내 스토어" : "로그인"}
-          </Link>
+          {tour === "available" && (
+            <button type="button" className="header-tour" onClick={startTour}>
+              둘러보기
+            </button>
+          )}
+          {tour === "active" ? (
+            <>
+              <Link className="header-tour" to="/home">
+                계속 둘러보기
+              </Link>
+              <button
+                type="button"
+                className="header-login"
+                onClick={() => endTour("/login")}
+              >
+                로그인
+              </button>
+            </>
+          ) : (
+            <Link className="header-login" to={signedIn ? "/home" : "/login"}>
+              {signedIn ? "내 스토어" : "로그인"}
+            </Link>
+          )}
         </div>
       </header>
       <main id="main" tabIndex={-1}>

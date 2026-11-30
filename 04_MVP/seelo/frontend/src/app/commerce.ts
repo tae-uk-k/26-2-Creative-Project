@@ -308,7 +308,7 @@ export function useCommand(storeId: number, productId: number) {
     ...mutation,
     run: async (command: Command) => {
       if (flight.current)
-        throw new ApiError(409, "IN_FLIGHT", "요청을 처리 중입니다.");
+        throw new ApiError(409, "IN_FLIGHT", "요청을 처리하고 있어요.");
       flight.current = true;
       try {
         return await mutation.mutateAsync(command);

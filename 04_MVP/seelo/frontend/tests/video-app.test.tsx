@@ -92,7 +92,7 @@ describe("영상 시연 화면", () => {
     expect(
       await screen.findByRole("heading", { name: "달빛팬트리" }, slow),
     ).toBeTruthy();
-    expect(screen.queryByText("이미 등록한 스토어입니다.")).toBeNull();
+    expect(screen.queryByText("이미 연결한 스토어예요.")).toBeNull();
   }, 10_000);
 
   it("로그인 칸은 미리 채워지고 계정을 고르면 비밀번호가 따라온다", async () => {

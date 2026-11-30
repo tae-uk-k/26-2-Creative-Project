@@ -42,6 +42,94 @@ const fingerprint = (value: string) => {
   for (const char of value) result = (result * 31 + char.charCodeAt(0)) >>> 0;
   return result.toString(16).padStart(64, "0");
 };
+// 서버 commerce.facts_section의 카페24 구성과 같은 모양: 요약 → 사양 → 사용·보관 → 질문 → 접은 원문.
+// 시연 완료 상품과 둘러보기에서 만든 정비안이 같은 영역을 쓴다. 'AI가 읽는 정보'도 이 영역을 센다.
+const useKeys = new Set<FactKey>(["serving", "care", "storage", "allergens"]);
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+function sourceLabel(item: Fact) {
+  if (item.source === "owner_answer") return "판매자 확인";
+  if (!item.source_url) return "상품 본문";
+  try {
+    return new URL(item.source_url).hostname.replace(/^www\./, "");
+  } catch {
+    return "공개 자료";
+  }
+}
+const josa = (word: string) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 ? "은" : "는";
+};
+export function demoFactsSection(name: string, facts: Fact[]): string {
+  const e = escapeHtml;
+  const rows = (items: Fact[]) =>
+    items
+      .map(
+        (item) =>
+          `<dt>${e(factNames[item.key])}</dt><dd>${e(item.value)} (출처: <cite>${e(sourceLabel(item))}</cite>)</dd>`,
+      )
+      .join("");
+  const spec = facts.filter((item) => !useKeys.has(item.key));
+  const use = facts.filter((item) => useKeys.has(item.key));
+  const answered = facts.filter((item) => item.source === "owner_answer");
+  const quoted = facts.filter(
+    (item) => item.source !== "owner_answer" && item.source_url,
+  );
+  const summary = facts
+    .slice(0, 3)
+    .map((item) => `${factNames[item.key]} ${item.value}`)
+    .join(" · ");
+  return [
+    `<section data-seelo="product-facts"><h2>상품 정보</h2>`,
+    `<p>${e(name)}. ${e(summary)}</p>`,
+    spec.length ? `<h3>상품 사양</h3><dl>${rows(spec)}</dl>` : "",
+    use.length ? `<h3>사용·보관·주의</h3><dl>${rows(use)}</dl>` : "",
+    answered.length
+      ? `<h3>자주 묻는 질문</h3>${answered
+          .map(
+            (item) =>
+              `<p>Q. ${e(factNames[item.key])}${josa(factNames[item.key])} 어떻게 되나요?</p><p>A. ${e(item.value)}</p>`,
+          )
+          .join("")}`
+      : "",
+    quoted.length
+      ? `<details><summary>자료 원문 보기</summary>${quoted
+          .map(
+            (item) =>
+              `<p><cite>${e(sourceLabel(item))}</cite>: “${e(item.quote)}”</p>`,
+          )
+          .join("")}</details>`
+      : "",
+    `</section>`,
+  ].join("");
+}
+// 상세 설명 끝의 seelo 영역을 새로 붙이거나, 이미 있으면 그 영역만 바꾼다.
+export function withFactsSection(before: string, section: string): string {
+  const pattern = /<section data-seelo="product-facts">[\s\S]*?<\/section>/;
+  return pattern.test(before)
+    ? before.replace(pattern, section)
+    : `${before}\n${section}`;
+}
+// 시연·둘러보기의 질문 칸에 미리 넣는 예시 답변. 방문자는 저장만 눌러 다음 단계로 간다.
+export const demoAnswers: Partial<Record<FactKey, string>> = {
+  purpose: "출퇴근길 커피·차 보온",
+  material: "스테인리스 304",
+  size: "지름 7cm, 높이 21cm",
+  weight: "320g",
+  components: "본체, 뚜껑, 세척솔",
+  care: "손세척 권장, 식기세척기 사용 불가",
+  origin: "대한민국",
+  manufacturer: "시연상회",
+  ingredients: "아카시아꿀 100%",
+  nutrition: "1회 20g당 열량 62kcal",
+  serving: "1회 20g",
+  allergens: "없음",
+  storage: "직사광선을 피해 실온 보관",
+};
 // 명시적 시연 모드에서만 생성한다. 외부 요청·상품 수정·AI 호출은 없다.
 // viewer는 지금 시연 화면을 보는 계정이다. 사장님·운영자 화면을 나눠 보여 줄 때 쓴다.
 export function createDemoGateway(
@@ -118,7 +206,7 @@ export function createDemoGateway(
   const shop = (id: number) =>
     shops.find((shop) => shop.id === id) ?? missing();
   function missing(): never {
-    throw new ApiError(404, "NOT_FOUND", "대상을 찾을 수 없습니다.");
+    throw new ApiError(404, "NOT_FOUND", "찾을 수 없어요.");
   }
   function seed(
     store: Store,
@@ -177,63 +265,7 @@ export function createDemoGateway(
         source: "owner_answer",
       },
     ];
-    // 서버 commerce.facts_section의 카페24 구성과 같은 모양: 요약 → 사양 → 사용·보관 → 질문 → 원문.
-    const useKeys = new Set<FactKey>([
-      "serving",
-      "care",
-      "storage",
-      "allergens",
-    ]);
-    const sourceLabel = (item: Fact) =>
-      item.source === "owner_answer"
-        ? "판매자 확인"
-        : new URL(item.source_url ?? source).hostname.replace(/^www\./, "");
-    const josa = (word: string) => {
-      const code = word.charCodeAt(word.length - 1) - 0xac00;
-      return code >= 0 && code <= 11171 && code % 28 ? "은" : "는";
-    };
-    const rows = (items: Fact[]) =>
-      items
-        .map(
-          (item) =>
-            `<dt>${factNames[item.key]}</dt><dd>${item.value} (출처: <cite>${sourceLabel(item)}</cite>)</dd>`,
-        )
-        .join("");
-    const spec = product.facts.filter((item) => !useKeys.has(item.key));
-    const use = product.facts.filter((item) => useKeys.has(item.key));
-    const answered = product.facts.filter(
-      (item) => item.source === "owner_answer",
-    );
-    const quoted = product.facts.filter(
-      (item) => item.source !== "owner_answer",
-    );
-    const summary = product.facts
-      .slice(0, 3)
-      .map((item) => `${factNames[item.key]} ${item.value}`)
-      .join(" · ");
-    const section = [
-      `<section data-seelo="product-facts"><h2>상품 정보</h2>`,
-      `<p>${product.name}. ${summary}</p>`,
-      spec.length ? `<h3>상품 사양</h3><dl>${rows(spec)}</dl>` : "",
-      use.length ? `<h3>사용·보관·주의</h3><dl>${rows(use)}</dl>` : "",
-      answered.length
-        ? `<h3>자주 묻는 질문</h3>${answered
-            .map(
-              (item) =>
-                `<p>Q. ${factNames[item.key]}${josa(factNames[item.key])} 어떻게 되나요?</p><p>A. ${item.value}</p>`,
-            )
-            .join("")}`
-        : "",
-      quoted.length
-        ? `<details><summary>자료 원문 보기</summary>${quoted
-            .map(
-              (item) =>
-                `<p><cite>${sourceLabel(item)}</cite>: “${item.quote}”</p>`,
-            )
-            .join("")}</details>`
-        : "",
-      `</section>`,
-    ].join("");
+    const section = demoFactsSection(product.name, product.facts);
     const plan: Plan = {
       id: ++sequence,
       productId: product.id,
@@ -486,7 +518,7 @@ export function createDemoGateway(
       throw new ApiError(
         409,
         "COMMERCE_NOT_CONNECTED",
-        "관리자 권한 확인이 필요합니다.",
+        "관리자 권한 확인이 먼저 필요해요.",
       );
     if (
       store.editingMode === "api" &&
@@ -495,7 +527,7 @@ export function createDemoGateway(
       throw new ApiError(
         409,
         "COMMERCE_NOT_CONNECTED",
-        "API 인증이 필요합니다.",
+        "API 연결이 먼저 필요해요.",
       );
     const existing = [...data.values()].find(
       (value) =>
@@ -557,7 +589,7 @@ export function createDemoGateway(
         throw new ApiError(
           422,
           "COMMERCE_INVALID",
-          "주소로 스토어를 판별하지 못했습니다. 플랫폼과 스토어 ID를 입력해 주세요.",
+          "주소로 스토어를 알아보지 못했어요. 플랫폼과 스토어 ID를 입력해 주세요.",
         );
       if (
         shops.some(
@@ -570,7 +602,7 @@ export function createDemoGateway(
         throw new ApiError(
           409,
           "COMMERCE_DUPLICATE",
-          "이미 등록한 스토어입니다.",
+          "이미 연결한 스토어예요.",
         );
       const store: Store = {
         platform: value.platform,
@@ -815,7 +847,7 @@ export function createDemoGateway(
         throw new ApiError(
           422,
           "COMMERCE_INVALID",
-          "같은 질문 세트·측정 조건끼리만 비교합니다.",
+          "같은 질문 세트와 측정 조건끼리만 비교할 수 있어요.",
         );
       return copy({
         before: left,
@@ -960,7 +992,13 @@ export function createDemoGateway(
             ? command.fields.map((field) => ({
                 field,
                 before: workspace.product.fields[field] ?? "",
-                proposed: (workspace.product.fields[field] ?? "") + "\n" + text,
+                // 상세 설명은 서버처럼 상품 정보 영역을 붙인다. 짧은 칸은 사실을 이어 쓴다.
+                proposed: ["description", "mobile_description"].includes(field)
+                  ? withFactsSection(
+                      workspace.product.fields[field] ?? "",
+                      demoFactsSection(workspace.product.name, facts),
+                    )
+                  : (workspace.product.fields[field] ?? "") + "\n" + text,
                 evidence: copy(facts),
                 method:
                   field === "attributes" ||

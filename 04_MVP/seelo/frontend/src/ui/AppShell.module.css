@@ -58,6 +58,19 @@
 .demoLink:hover {
   color: var(--s-paper);
 }
+/* 둘러보기를 끝내는 버튼. 띠 안에서 가장 눈에 띄게 둔다. */
+.demoEnd {
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  border-radius: var(--s-r-sm);
+  color: var(--s-grey900);
+  background: var(--s-paper);
+  font-size: var(--s-t7);
+  font-weight: 600;
+}
+.demoEnd:hover {
+  background: var(--s-grey100);
+}
 .bar {
   position: sticky;
   top: 0;

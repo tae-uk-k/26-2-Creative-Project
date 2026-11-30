@@ -88,9 +88,8 @@ export const fieldSupportSchema = z.object({
 });
 export type FieldSupport = z.infer<typeof fieldSupportSchema>;
 export const unavailableReasons: Record<string, string> = {
-  browser_field_not_configured:
-    "관리자 화면 자동화에서 원본을 읽고 저장하는 입력 칸이 확인되지 않았습니다.",
-  api_field_not_supported: "API 경로에서 지원하지 않습니다.",
+  browser_field_not_configured: "관리 화면에서 이 칸을 아직 다룰 수 없어요.",
+  api_field_not_supported: "API로는 바꿀 수 없는 칸이에요.",
 };
 export const publicUrl = z
   .url("올바른 HTTPS 주소를 입력해 주세요.")
@@ -246,7 +245,7 @@ export const factInputSchema = z
     quote: z.string().min(1).max(4000),
   })
   .refine((fact) => fact.quote.includes(fact.value), {
-    message: "인용문에 확인한 값이 포함돼야 합니다.",
+    message: "인용문에 확인한 값이 들어 있어야 해요.",
     path: ["quote"],
   });
 export type FactInput = z.infer<typeof factInputSchema>;
@@ -259,10 +258,7 @@ export const manualSnapshotSchema = z.object({
   identity: z.string().trim().min(1).max(250),
   fields: z
     .record(z.string(), z.string().max(200000))
-    .refine(
-      (value) => Object.keys(value).length > 0,
-      "원본 필드가 필요합니다.",
-    ),
+    .refine((value) => Object.keys(value).length > 0, "원본 칸이 필요해요."),
 });
 export type ManualSnapshot = z.infer<typeof manualSnapshotSchema>;
 export const productSchema = z.object({

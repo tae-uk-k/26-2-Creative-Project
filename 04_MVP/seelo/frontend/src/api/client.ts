@@ -23,7 +23,7 @@ export class ApiError extends Error {
 export function messageOf(error: unknown): string {
   if (error instanceof z.ZodError)
     return error.issues.map((issue) => issue.message).join(" · ");
-  return error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
+  return error instanceof Error ? error.message : "요청을 처리하지 못했어요.";
 }
 
 type ClientOptions = {
@@ -81,8 +81,8 @@ export class ApiClient {
         0,
         timeout.aborted ? "TIMEOUT" : "NETWORK_ERROR",
         timeout.aborted
-          ? "응답 시간이 지났습니다. 최신 상태를 조회해 주세요."
-          : "서버에 연결하지 못했습니다.",
+          ? "응답이 늦어지고 있어요. 최신 상태를 다시 확인해 주세요."
+          : "서버에 연결하지 못했어요.",
       );
     }
   }
@@ -98,7 +98,7 @@ export class ApiClient {
         throw new ApiError(
           403,
           "CSRF_MISSING",
-          "인증 쿠키를 확인하지 못했습니다.",
+          "로그인 정보를 확인하지 못했어요.",
         );
     })().finally(() => {
       this.csrfFlight = undefined;
@@ -121,8 +121,8 @@ export class ApiClient {
       parsed.success
         ? parsed.data.error.message
         : response.status === 404
-          ? "요청한 API가 아직 연결되지 않았거나 대상을 찾을 수 없습니다."
-          : "요청을 처리하지 못했습니다.",
+          ? "요청한 API가 아직 연결되지 않았거나 찾을 수 없어요."
+          : "요청을 처리하지 못했어요.",
       parsed.success ? parsed.data.error.details : {},
     );
   }
@@ -137,7 +137,7 @@ export class ApiClient {
       path.startsWith("//") ||
       path.includes("://")
     )
-      throw new Error("같은 출처의 API 경로가 필요합니다.");
+      throw new Error("같은 출처의 API 경로가 필요해요.");
     const method = options.method ?? "GET";
     if (method !== "GET") await this.ensureCsrf();
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -164,7 +164,7 @@ export class ApiClient {
             throw new ApiError(
               response.status,
               "INVALID_RESPONSE",
-              "서버 응답 형식이 올바르지 않습니다.",
+              "서버 응답 형식이 올바르지 않아요.",
             );
           });
     const parsed = schema.safeParse(body);
@@ -172,7 +172,7 @@ export class ApiClient {
       throw new ApiError(
         response.status,
         "CONTRACT_MISMATCH",
-        "서버 응답이 프론트엔드 계약과 다릅니다.",
+        "서버 응답이 예상과 달라요.",
       );
     return parsed.data;
   }

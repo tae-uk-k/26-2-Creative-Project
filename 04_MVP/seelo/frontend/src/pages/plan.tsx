@@ -292,7 +292,7 @@ function PlanReview({ workspace, plan }: { workspace: Workspace; plan: Plan }) {
         <ActionBar
           summary={
             <>
-              <b>{selected.length}개</b> 항목을 승인합니다
+              <b>{selected.length}개</b> 항목을 승인할게요
             </>
           }
         >
