@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /home
+Disallow: /stores
+Disallow: /operator
+Disallow: /account
+Disallow: /exposure
+Disallow: /signup/
+Disallow: /verify-email/
+Disallow: /password/
+
+Sitemap: https://seelo.site/sitemap.xml

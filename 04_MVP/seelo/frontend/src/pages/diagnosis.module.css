@@ -1,0 +1,214 @@
+.shell {
+  min-height: 100dvh;
+  background: var(--s-canvas);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(36rem, calc(100% - 2 * var(--s-edge)));
+  height: var(--s-header);
+  margin: 0 auto;
+}
+.login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: var(--s-r-md);
+  color: var(--s-paper);
+  background: var(--s-grey900);
+  font-size: var(--s-t6);
+  font-weight: 600;
+}
+.main {
+  width: min(36rem, calc(100% - 2 * var(--s-edge)));
+  margin: 0 auto;
+  padding: var(--s-6) 0 var(--s-16);
+}
+.intro {
+  display: grid;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+.eyebrow {
+  color: var(--s-blue600);
+  font-size: var(--s-t6);
+  font-weight: 700;
+}
+.intro h1 {
+  font-size: var(--s-t1);
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+.intro p {
+  color: var(--s-grey600);
+  font-size: var(--s-t5);
+  line-height: 1.6;
+}
+.form {
+  display: grid;
+  gap: var(--s-4);
+}
+.checks {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0 var(--s-2);
+  list-style: none;
+  color: var(--s-grey600);
+  font-size: var(--s-t6);
+}
+.checks li::before {
+  content: "✓";
+  margin-right: var(--s-2);
+  color: var(--s-blue500);
+  font-weight: 700;
+}
+/* 점검 진행: 주소와 지금 하는 일 한 줄, 아래에 단계 목록. */
+.progress {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-5);
+  text-align: center;
+}
+.progress p {
+  color: var(--s-blue600);
+  font-size: var(--s-t6);
+  font-weight: 600;
+}
+.cta .hint {
+  font-size: var(--s-t7);
+  text-align: center;
+}
+/* 점수: 큰 숫자 하나와 한 문장. 점수대에 따라 숫자 색만 바꾼다. */
+.score {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  padding: var(--s-4) 0;
+  text-align: center;
+}
+.url {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--s-grey500);
+  font-size: var(--s-t7);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.number {
+  color: var(--s-grey900);
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.number small {
+  margin-left: 0.2rem;
+  color: var(--s-grey500);
+  font-size: var(--s-t5);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.score[data-tone="good"] .number {
+  color: var(--s-blue600);
+}
+.score[data-tone="fair"] .number {
+  color: var(--s-orange500);
+}
+.score[data-tone="poor"] .number {
+  color: var(--s-red500);
+}
+.scoreTitle {
+  font-size: var(--s-t4);
+  font-weight: 700;
+}
+.score p {
+  color: var(--s-grey600);
+  font-size: var(--s-t6);
+  line-height: 1.6;
+}
+.items {
+  display: grid;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--s-r-2xl);
+  background: var(--s-paper);
+  list-style: none;
+}
+.items li {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--s-grey100);
+}
+.items li:first-child {
+  border-top: 0;
+}
+.itemHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  cursor: pointer;
+  list-style: none;
+}
+.itemHead::-webkit-details-marker {
+  display: none;
+}
+.chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--s-grey400);
+  transition: transform 0.15s ease;
+}
+details[open] .chevron {
+  transform: rotate(180deg);
+}
+.items details p {
+  margin-top: var(--s-2);
+}
+.itemHead strong {
+  font-size: var(--s-t5);
+  font-weight: 700;
+}
+.itemMeta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+}
+.points {
+  color: var(--s-grey600);
+  font-size: var(--s-t6);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.items p {
+  color: var(--s-grey700);
+  font-size: var(--s-t6);
+  line-height: 1.55;
+}
+.cta {
+  display: grid;
+  gap: var(--s-3);
+}
+.cta strong {
+  font-size: var(--s-t4);
+  font-weight: 700;
+}
+.cta p {
+  color: var(--s-grey600);
+  font-size: var(--s-t6);
+  line-height: 1.6;
+}
+.retry {
+  justify-self: center;
+  color: var(--s-grey600);
+  font-size: var(--s-t6);
+}

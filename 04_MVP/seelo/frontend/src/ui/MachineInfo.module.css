@@ -1,0 +1,68 @@
+.box {
+  border-radius: var(--s-r-lg);
+  background: var(--s-grey50);
+}
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--s-r-lg);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--s-fast) var(--s-ease);
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.summary:hover {
+  background: var(--s-grey100);
+}
+.head {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.title {
+  color: var(--s-grey800);
+  font-size: var(--s-t6);
+  font-weight: 600;
+}
+.caption {
+  color: var(--s-grey500);
+  font-size: var(--s-t7);
+}
+.chevron {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--s-grey400);
+  transition: transform var(--s-fast) var(--s-ease);
+}
+.box[open] .chevron {
+  transform: rotate(180deg);
+}
+.body {
+  display: grid;
+  gap: var(--s-3);
+  padding: 0 var(--s-4) var(--s-4);
+}
+/* 인쇄(보고서 PDF)에서는 접힌 내용을 펼쳐 둔 것처럼 보이지 않으므로 화살표를 뺀다. */
+@media print {
+  .chevron {
+    display: none;
+  }
+}
+.code {
+  max-height: 18rem;
+  margin: 0;
+  overflow: auto;
+  padding: var(--s-3);
+  border-radius: var(--s-r-md);
+  color: var(--s-grey800);
+  background: var(--s-paper);
+  font-size: var(--s-t7);
+  line-height: 1.5;
+  white-space: pre;
+}
