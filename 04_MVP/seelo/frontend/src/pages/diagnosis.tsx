@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowRight, ScanSearch } from "lucide-react";
+import { ArrowRight, ChevronDown, ScanSearch } from "lucide-react";
 import type { GeoCheck, GeoCheckItem } from "../api/geoCheck";
 import { useRuntime, useSession } from "../app/runtime";
 import { Button, ButtonLink, TextButton, TextLink } from "../ui/Button";
@@ -212,14 +212,10 @@ function Progress({
       {!signedIn && (
         <Panel className={styles.cta} aria-label="가입 안내">
           <strong>가입하면 AI 답변 속 실제 노출 빈도를 알 수 있어요</strong>
-          <p>무료 진단은 페이지 구조만 봐요. 가입하고 스토어를 연결하면</p>
           <ul className={styles.checks} aria-label="가입하면 할 수 있는 것">
-            <li>
-              ChatGPT·Gemini에 고객이 물을 만한 질문을 해서 내 상품이 몇 번
-              나오는지 측정해요
-            </li>
-            <li>AI가 상품 정보를 조사해 상세페이지 정비안을 만들어요</li>
-            <li>정비 전후 노출 변화를 보고서로 보여 드려요</li>
+            <li>ChatGPT·Gemini 답변 속 내 상품 노출 측정</li>
+            <li>AI가 상세페이지 정비안 작성</li>
+            <li>정비 전후 노출 변화 보고서</li>
           </ul>
           <ButtonLink
             to={`/signup?returnTo=${encodeURIComponent(back)}`}
@@ -233,8 +229,7 @@ function Progress({
             이미 계정이 있나요?{" "}
             <TextLink to={`/login?returnTo=${encodeURIComponent(back)}`}>
               로그인
-            </TextLink>{" "}
-            · 돌아오면 이 진단을 이어서 보여 드려요.
+            </TextLink>
           </p>
         </Panel>
       )}
@@ -296,20 +291,27 @@ function Result({
           const [label, badge] = statusLabel[item.status];
           return (
             <li key={item.key}>
-              <div className={styles.itemHead}>
-                <strong>{item.title}</strong>
-                <span className={styles.itemMeta}>
-                  {item.status !== "unknown" && (
-                    <span className={styles.points}>
-                      {item.points}/{item.max}
-                    </span>
-                  )}
-                  <Badge tone={badge} dot>
-                    {label}
-                  </Badge>
-                </span>
-              </div>
-              <p>{item.message}</p>
+              {/* 이유 설명은 접어 둔다. 항목을 누르면 펼친다. */}
+              <details>
+                <summary className={styles.itemHead}>
+                  <strong>{item.title}</strong>
+                  <span className={styles.itemMeta}>
+                    {item.status !== "unknown" && (
+                      <span className={styles.points}>
+                        {item.points}/{item.max}
+                      </span>
+                    )}
+                    <Badge tone={badge} dot>
+                      {label}
+                    </Badge>
+                    <ChevronDown
+                      className={styles.chevron}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </summary>
+                <p>{item.message}</p>
+              </details>
             </li>
           );
         })}
@@ -317,11 +319,7 @@ function Result({
       {/* 무료 진단이 끝나면 가입을 권한다. 실제 AI 답변 진단은 가입·스토어 연결 뒤에 한다. */}
       <Panel className={styles.cta} aria-label="다음 단계">
         <strong>실제 AI 답변에도 나오는지 확인해 보세요</strong>
-        <p>
-          가입하고 스토어를 연결하면 고객이 물을 만한 질문을 ChatGPT·Gemini에
-          해서 내 상품이 답변에 나오는지 측정해요. 결과는 AI 노출 보드에서 볼 수
-          있어요.
-        </p>
+        <p>ChatGPT·Gemini 답변에 내 상품이 나오는지 측정해요.</p>
         <ButtonLink
           to={signedIn ? next : `/signup?returnTo=${encodeURIComponent(next)}`}
           size="lg"
