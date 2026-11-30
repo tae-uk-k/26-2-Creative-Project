@@ -113,4 +113,22 @@ describe("AI가 읽는 정보", () => {
     const other = screen.queryByRole("region", { name: "요약 설명" });
     if (other) expect(within(other).queryByText("AI가 읽는 정보")).toBeNull();
   });
+  it("AI 노출 보고서의 바뀐 내용에도 같은 요약이 붙는다", async () => {
+    render(
+      <RuntimeProvider runtime={createRuntime("demo")}>
+        <MemoryRouter initialEntries={["/stores/1/products/13/report"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </RuntimeProvider>,
+    );
+    const description = await screen.findByRole("region", {
+      name: "상세설명",
+    });
+    expect(within(description).getByText("AI가 읽는 정보")).toBeDefined();
+    expect(
+      within(screen.getByRole("region", { name: "요약 설명" })).queryByText(
+        "AI가 읽는 정보",
+      ),
+    ).toBeNull();
+  });
 });

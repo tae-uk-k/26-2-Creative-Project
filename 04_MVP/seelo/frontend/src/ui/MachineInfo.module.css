@@ -47,6 +47,22 @@
   gap: var(--s-3);
   padding: 0 var(--s-4) var(--s-4);
 }
+/* 좁은 화면: 제목 줄 오른쪽에 펼치기를 두고 요약은 다음 줄에 둔다(접힌 상자를 두 줄로). */
+@media (max-width: 40rem) {
+  .summary::after {
+    order: 1;
+  }
+  .brief {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+/* 인쇄(보고서 PDF)에서는 펼치기 안내를 쓰지 않는다. 접힌 줄의 요약만 남는다. */
+@media print {
+  .summary::after {
+    content: none;
+  }
+}
 .code {
   max-height: 18rem;
   margin: 0;

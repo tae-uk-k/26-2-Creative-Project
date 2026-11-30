@@ -18,6 +18,7 @@ import { Button } from "../ui/Button";
 import { EmptyState, Facts, Notice, Panel } from "../ui/Display";
 import { DiffView } from "../ui/DiffView";
 import { Page, PageHeader, Stack } from "../ui/Layout";
+import { MachineInfo } from "../ui/MachineInfo";
 import { MetricCompare, MetricRows } from "../ui/Metric";
 import { day, percent, providerLabels } from "../ui/labels";
 import { InvalidPath, QueryState } from "./common";
@@ -286,6 +287,10 @@ function ChangesSection({
               after={change.proposed}
               beforeLabel="정비 전"
               afterLabel="정비 후"
+            />
+            <MachineInfo
+              html={change.proposed}
+              platform={workspace.store.platform}
             />
           </section>
         ))}
