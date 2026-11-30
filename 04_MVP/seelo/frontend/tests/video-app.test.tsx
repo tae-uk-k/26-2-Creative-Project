@@ -36,7 +36,7 @@ describe("영상 시연 화면", () => {
       await screen.findByRole("heading", { name: "오늘 할 일" }, slow),
     ).toBeTruthy();
     expect(
-      await screen.findByText("질문 2개에 답해 주세요", {}, slow),
+      await screen.findByText("스토어를 연결하고 시작하세요", {}, slow),
     ).toBeTruthy();
     expect(screen.queryByRole("note")).toBeNull();
     expect(
@@ -70,6 +70,29 @@ describe("영상 시연 화면", () => {
     expect(
       await screen.findByRole("region", { name: "진단 점수" }, slow),
     ).toBeTruthy();
+  }, 10_000);
+
+  it("이미 연결한 스토어를 진단하고 들어오면 오류 대신 그 스토어로 간다", async () => {
+    const backend = createVideoBackend();
+    await backend.auth.login({
+      email: "hello@dalbitpantry.kr",
+      password: "dalbit2026!",
+    });
+    render(
+      <RuntimeProvider runtime={createRuntime("video", backend)}>
+        <MemoryRouter
+          initialEntries={[
+            `/stores/new?from=diagnosis&storeUrl=${encodeURIComponent("https://dalbitpantry.cafe24.com")}`,
+          ]}
+        >
+          <AppRoutes />
+        </MemoryRouter>
+      </RuntimeProvider>,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "달빛팬트리" }, slow),
+    ).toBeTruthy();
+    expect(screen.queryByText("이미 등록한 스토어입니다.")).toBeNull();
   }, 10_000);
 
   it("로그인 칸은 미리 채워지고 계정을 고르면 비밀번호가 따라온다", async () => {

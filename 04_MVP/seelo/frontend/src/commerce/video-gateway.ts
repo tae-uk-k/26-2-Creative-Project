@@ -136,6 +136,13 @@ const timing = {
 const autoSetName = "정비 전 자동 진단";
 const autoRepeats = 5;
 const measureProviders = ["openai", "gemini"] as const;
+// 새 가입 시연에 쓰는 이메일. 앞에서부터 아직 없는 것을 고른다.
+const signupEmails = [
+  "hello@nurigyeol.kr",
+  "shop@nurigyeol.kr",
+  "team@nurigyeol.kr",
+  "contact@nurigyeol.kr",
+];
 const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 const copy = <T>(value: T): T => structuredClone(value);
@@ -1261,7 +1268,7 @@ export function createVideoBackend({ instant = false } = {}) {
     return user(state);
   }
 
-  // 처음 자료. 누리결(진행 중 상품·보고서), 달빛팬트리(운영자 반영 대기), 포레담(권한 확인 대기).
+  // 처음 자료. 누리결(스토어 없음, 촬영에서 직접 연결), 달빛팬트리(보고서·질문·운영자 반영 대기), 포레담(권한 확인 대기).
   function seed(): State {
     const state: State = {
       version: VERSION,
@@ -1350,8 +1357,8 @@ export function createVideoBackend({ instant = false } = {}) {
       job.finishedAt = at;
       entry.prepareJobId = job.id;
     };
-    const nuri = shop("cafe24", "nurigyeol", ids.nurigyeol, "verified", 21);
-    const dalbit = shop("cafe24", "dalbitpantry", ids.dalbit, "verified", 9);
+    // 누리결(주인공)은 스토어 없이 시작한다. 촬영에서 직접 연결한다.
+    const dalbit = shop("cafe24", "dalbitpantry", ids.dalbit, "verified", 30);
     const dalbitSmart = shop(
       "smartstore",
       "dalbitpantry",
@@ -1361,27 +1368,32 @@ export function createVideoBackend({ instant = false } = {}) {
     );
     shop("smartstore", "foredam_tea", ids.foredam, "invited");
 
-    // 누리결 텀블러: 정비 전. 정비 전 측정(B0)만 끝난 상태로 촬영의 본 흐름에 쓴다.
-    const tumbler = collect(state, nuri, item("cafe24", "nurigyeol", "24"));
-    tumbler.product.collectedAt = daysAgo(1, 2);
-    // 누리결 보온병: 반영·공개 확인·정비 전후 측정까지 끝났다. 보고서를 보여 준다.
-    const bottle = collect(state, nuri, item("cafe24", "nurigyeol", "31"));
-    bottle.product.collectedAt = daysAgo(14);
-    research(bottle);
-    answer(bottle, contents.bottle.answers);
-    prepared(bottle, daysAgo(13));
-    const bottlePlan = generate(state, bottle, nuri);
-    approve(bottlePlan, nuri, undefined, daysAgo(8, 5));
-    bottlePlan.status = "applied";
-    bottlePlan.appliedAt = daysAgo(7, 22);
-    record(state, bottle, bottlePlan, "apply", daysAgo(7, 22));
-    publish(bottlePlan, nuri, bottle.product, daysAgo(7, 20));
-    // 누리결 머그: AI가 조사한 뒤 질문 두 개를 남겼다.
-    const mug = collect(state, nuri, item("cafe24", "nurigyeol", "18"));
-    mug.product.collectedAt = daysAgo(2, 4);
-    research(mug);
-    prepared(mug, daysAgo(2, 3));
-    generate(state, mug, nuri);
+    // 달빛팬트리 누룽지: 반영·공개 확인·정비 전후 측정까지 끝났다. 보고서를 보여 준다.
+    const nurungji = collect(
+      state,
+      dalbit,
+      item("cafe24", "dalbitpantry", "112"),
+    );
+    nurungji.product.collectedAt = daysAgo(14);
+    research(nurungji);
+    answer(nurungji, contents.nurungji.answers);
+    prepared(nurungji, daysAgo(13));
+    const nurungjiPlan = generate(state, nurungji, dalbit);
+    approve(nurungjiPlan, dalbit, undefined, daysAgo(8, 5));
+    nurungjiPlan.status = "applied";
+    nurungjiPlan.appliedAt = daysAgo(7, 22);
+    record(state, nurungji, nurungjiPlan, "apply", daysAgo(7, 22));
+    publish(nurungjiPlan, dalbit, nurungji.product, daysAgo(7, 20));
+    // 달빛팬트리 땅콩버터: AI가 조사한 뒤 질문 두 개를 남겼다.
+    const peanut = collect(
+      state,
+      dalbit,
+      item("cafe24", "dalbitpantry", "118"),
+    );
+    peanut.product.collectedAt = daysAgo(2, 4);
+    research(peanut);
+    prepared(peanut, daysAgo(2, 3));
+    generate(state, peanut, dalbit);
     // 달빛팬트리(카페24): 사장님이 승인했고 운영자 반영을 기다린다.
     const granola = collect(
       state,
@@ -1409,7 +1421,7 @@ export function createVideoBackend({ instant = false } = {}) {
     approve(manual, dalbitSmart, undefined, daysAgo(0, 6));
     manual.status = "manual_required";
 
-    // AI 노출 측정. 보온병은 정비 전(B0)·정비 후(P1), 텀블러는 정비 전(B0)만 있다.
+    // AI 노출 측정. 누룽지는 정비 전(B0)·정비 후(P1)가 있어 보고서가 나온다.
     const measureSet = (
       productId: number,
       name: string,
@@ -1458,61 +1470,40 @@ export function createVideoBackend({ instant = false } = {}) {
         summary: summarizeRun(set.queries, 3, counts),
       });
     };
-    const bottleSet = measureSet(
-      bottle.product.id,
-      "보온병 기본 질문",
-      contents.bottle.measure,
-      bottle.product.name,
+    const nurungjiSet = measureSet(
+      nurungji.product.id,
+      "누룽지 기본 질문",
+      contents.nurungji.measure,
+      nurungji.product.name,
       12,
     );
-    fixedRun(bottleSet, "openai", "B0", null, 11, [
+    fixedRun(nurungjiSet, "openai", "B0", null, 11, [
       [1, 0, 0],
       [0, 0, 0],
       [1, 0, 0],
       [0, 0, 0],
       [0, 0, 0],
     ]);
-    fixedRun(bottleSet, "gemini", "B0", null, 11, [
+    fixedRun(nurungjiSet, "gemini", "B0", null, 11, [
       [0, 0, 0],
       [1, 0, 0],
       [0, 0, 0],
       [0, 0, 0],
       [0, 0, 0],
     ]);
-    fixedRun(bottleSet, "openai", "P1", bottlePlan.id, 2, [
+    fixedRun(nurungjiSet, "openai", "P1", nurungjiPlan.id, 2, [
       [3, 2, 2],
       [2, 1, 1],
       [2, 2, 1],
       [1, 1, 0],
       [2, 1, 1],
     ]);
-    fixedRun(bottleSet, "gemini", "P1", bottlePlan.id, 2, [
+    fixedRun(nurungjiSet, "gemini", "P1", nurungjiPlan.id, 2, [
       [2, 1, 1],
       [1, 1, 0],
       [2, 1, 1],
       [1, 0, 0],
       [1, 1, 0],
-    ]);
-    const tumblerSet = measureSet(
-      tumbler.product.id,
-      "텀블러 기본 질문",
-      contents.tumbler.measure,
-      tumbler.product.name,
-      5,
-    );
-    fixedRun(tumblerSet, "openai", "B0", null, 4, [
-      [1, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0],
-      [1, 1, 0],
-      [0, 0, 0],
-    ]);
-    fixedRun(tumblerSet, "gemini", "B0", null, 4, [
-      [0, 0, 0],
-      [0, 0, 0],
-      [1, 0, 0],
-      [0, 0, 0],
-      [0, 0, 0],
     ]);
     return state;
   }
@@ -1588,9 +1579,11 @@ export function createVideoBackend({ instant = false } = {}) {
             "주소로 스토어를 판별하지 못했습니다. 플랫폼과 스토어 ID를 입력해 주세요.",
           );
         const shopNo = parsed.shopNo ?? 1;
+        // 서버와 같은 기준(uq_commerce_shop): 같은 계정 안에서만 중복을 막는다.
         if (
           state.shops.some(
             (shop) =>
+              shop.ownerId === current.id &&
               shop.platform === platform &&
               shop.externalId === externalId &&
               shop.shopNo === shopNo,
@@ -2317,7 +2310,7 @@ export function createVideoBackend({ instant = false } = {}) {
     use((state) => {
       state.social = {
         provider,
-        email: provider === "google" ? "sodam.studio.shop@gmail.com" : null,
+        email: provider === "google" ? "nurigyeol.shop@gmail.com" : null,
       };
     });
     return provider === "kakao" ? "/signup/kakao-email" : "/signup/terms";
@@ -2357,23 +2350,35 @@ export function createVideoBackend({ instant = false } = {}) {
       password,
       label,
     })),
-    // 새 가입 시연 계정.
-    signup: { email: "hello@sodamstudio.kr", password: "sodam2026!" },
+    // 새 가입 시연 계정. 처음 상태로 되돌리지 않고 다시 찍어도 막히지 않게 아직 없는 이메일을 고른다.
+    signup: () =>
+      peek((state) => {
+        const taken = new Set(
+          state.users
+            .filter((value) => !value.deleted)
+            .map((value) => value.email),
+        );
+        const email =
+          signupEmails.find((value) => !taken.has(value)) ??
+          `hello${state.seq}@nurigyeol.kr`;
+        return { email, password: "nuri2026!" };
+      }),
     diagnosisUrl: publicProductUrl("cafe24", "nurigyeol", "24"),
-    // 아직 아무도 등록하지 않은 시연 스토어 주소.
+    // 로그인한 계정이 아직 등록하지 않은 시연 스토어 주소. 아무도 등록하지 않은 스토어를 앞에 둔다.
     storeUrls: () =>
-      peek((state) =>
-        knownStores
-          .filter(
-            (known) =>
-              !state.shops.some(
-                (shop) =>
-                  shop.platform === known.platform &&
-                  shop.externalId === known.externalId,
-              ),
-          )
-          .map((known) => storeAddress(known.platform, known.externalId)),
-      ),
+      peek((state) => {
+        const me = user(state)?.id;
+        const owners = (known: (typeof knownStores)[number]) =>
+          state.shops.filter(
+            (shop) =>
+              shop.platform === known.platform &&
+              shop.externalId === known.externalId,
+          );
+        return knownStores
+          .filter((known) => !owners(known).some((shop) => shop.ownerId === me))
+          .sort((a, b) => owners(a).length - owners(b).length)
+          .map((known) => storeAddress(known.platform, known.externalId));
+      }),
     // 이 스토어에서 아직 불러오지 않은 상품.
     products: (storeId: number) =>
       peek((state) => {

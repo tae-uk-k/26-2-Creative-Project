@@ -62,8 +62,8 @@ describe("영상 시연 자료", () => {
     ).rejects.toBeInstanceOf(ApiError);
     const seller = await loginAs(backend, "nurigyeol");
     expect(seller.role).toBe("owner");
-    const stores = await backend.gateway.stores();
-    expect(stores.map((store) => store.name)).toEqual(["누리결 공식몰"]);
+    // 주인공 누리결은 스토어 없이 시작한다. 촬영에서 직접 연결한다.
+    expect(await backend.gateway.stores()).toEqual([]);
     await backend.auth.logout();
     const operator = await loginAs(backend, "operator");
     expect(operator.role).toBe("admin");
@@ -76,38 +76,46 @@ describe("영상 시연 자료", () => {
     ]);
   });
 
-  it("처음 자료의 보고서·질문·승인 상태가 화면 규칙과 맞다", async () => {
+  it("이미 쓰고 있는 달빛팬트리 자료의 보고서·질문·승인 상태가 화면 규칙과 맞다", async () => {
     const backend = createVideoBackend({ instant: true });
-    await loginAs(backend, "nurigyeol");
-    const [store] = await backend.gateway.stores();
+    await loginAs(backend, "dalbit");
+    const stores = await backend.gateway.stores();
+    expect(stores.map((store) => store.name)).toEqual([
+      "달빛팬트리",
+      "달빛팬트리 스마트스토어",
+    ]);
+    const store = stores[0];
     const page = await backend.gateway.products(store.id, {
       page: 1,
       query: "",
     });
     expect(page.items.map((item) => item.name)).toEqual([
-      "누리결 스테인리스 진공 텀블러 500mL",
-      "누리결 세라믹 코팅 머그 350mL",
-      "누리결 원터치 보온병 750mL",
+      "달빛팬트리 무가당 땅콩버터 340g",
+      "달빛팬트리 무가당 오트 그래놀라 500g",
+      "달빛팬트리 국산 현미 누룽지 500g",
     ]);
-    const bottle = page.items.find((item) => item.externalId === "31")!;
-    expect(bottle.summary?.measure.followUp).toBe(true);
+    const nurungji = page.items.find((item) => item.externalId === "112")!;
+    expect(nurungji.summary?.measure.followUp).toBe(true);
     expect(
-      reportPairs(await backend.gateway.measureRuns(bottle.id)),
+      reportPairs(await backend.gateway.measureRuns(nurungji.id)),
     ).toHaveLength(2);
-    const mug = page.items.find((item) => item.externalId === "18")!;
-    const workspace = await backend.gateway.workspace(store.id, mug.id);
+    const peanut = page.items.find((item) => item.externalId === "118")!;
+    const workspace = await backend.gateway.workspace(store.id, peanut.id);
     const plan = latestPlan(workspace)!;
     expect(plan.questions.map((question) => question.field)).toEqual([
-      "material",
-      "care",
+      "storage",
+      "origin",
     ]);
     expect(validChanges(workspace, plan)).toBe(true);
+    const granola = page.items.find((item) => item.externalId === "105")!;
+    expect(granola.summary?.planStatus).toBe("approved");
   });
 
   it("판매자 화면만으로 등록·자동 권한 확인·불러오기·AI 정비·자동 반영·보고서까지 이어진다", async () => {
     const backend = createVideoBackend({ instant: true });
     await loginAs(backend, "nurigyeol");
-    expect(backend.hints.storeUrls()).toEqual([
+    expect(backend.hints.storeUrls().slice(0, 2)).toEqual([
+      "https://nurigyeol.cafe24.com",
       "https://smartstore.naver.com/nurigyeol",
     ]);
     const store = await backend.gateway.addStore({
@@ -167,13 +175,15 @@ describe("영상 시연 자료", () => {
     ]);
     let plan = latestPlan(workspace)!;
     expect(plan.questions.map((question) => question.field)).toEqual([
-      "care",
-      "origin",
+      "storage",
+      "allergens",
     ]);
-    expect(backend.hints.answer(workspace.product.name, "origin")).toBe("중국");
+    expect(backend.hints.answer(workspace.product.name, "allergens")).toBe(
+      "알레르기 유발 성분 없음",
+    );
     workspace = await run(backend, workspace, {
       action: "answers",
-      answers: contents.tumbler.answers,
+      answers: contents.honey.answers,
     });
     await run(backend, workspace, { action: "prepare", sourceUrls: [] });
     workspace = await backend.gateway.workspace(store.id, productId);
@@ -184,7 +194,7 @@ describe("영상 시연 자료", () => {
       [["description", "browser"]],
     );
     expect(plan.changes[0].proposed).toContain('data-seelo="product-facts"');
-    expect(plan.changes[0].proposed).toContain("Q. 원산지는 어떻게 되나요?");
+    expect(plan.changes[0].proposed).toContain("Q. 보관 방법은 어떻게 되나요?");
     workspace = await run(backend, workspace, {
       action: "approve",
       planId: plan.id,
@@ -260,6 +270,38 @@ describe("영상 시연 자료", () => {
     expect((await backend.gateway.store(store.id)).managerStatus).toBe(
       "invited",
     );
+  });
+
+  it("무료 진단 뒤 새로 가입한 계정도 진단한 스토어를 등록하고 상품을 불러온다", async () => {
+    const backend = createVideoBackend({ instant: true });
+    const preset = backend.hints.signup();
+    expect(preset.email).toBe("hello@nurigyeol.kr");
+    await backend.auth.signup({
+      ...preset,
+      passwordConfirm: preset.password,
+      agreeTerms: true,
+      agreePrivacy: true,
+    });
+    await backend.auth.verify("welcome");
+    // 서버와 같이 중복은 계정마다 본다. 다른 사장님이 등록한 스토어도 등록할 수 있다.
+    const store = await backend.gateway.addStore({
+      storeUrl: "https://nurigyeol.cafe24.com",
+    });
+    expect(store).toMatchObject({
+      name: "누리결 공식몰",
+      managerStatus: "not_requested",
+    });
+    await expect(
+      backend.gateway.addStore({ storeUrl: "https://nurigyeol.cafe24.com" }),
+    ).rejects.toMatchObject({ status: 409 });
+    await backend.gateway.manager(store.id, "invited");
+    expect((await backend.gateway.store(store.id)).managerStatus).toBe(
+      "verified",
+    );
+    // 진단한 상품(24)이 먼저 채워진다.
+    expect(backend.hints.products(store.id)[0]).toMatchObject({ no: "24" });
+    // 처음 상태로 되돌리지 않고 다시 찍어도 아직 없는 가입 이메일을 고른다.
+    expect(backend.hints.signup().email).toBe("shop@nurigyeol.kr");
   });
 
   it("가입 인증과 탈퇴가 시연 자료 안에서 끝난다", async () => {

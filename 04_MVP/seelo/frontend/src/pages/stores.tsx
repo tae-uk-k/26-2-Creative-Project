@@ -183,12 +183,31 @@ export function StoreNewPage() {
   );
   const [error, setError] = useState<unknown>(null);
   const guess = useMemo(() => guessPlatform(address.trim()), [address]);
+  // 이미 연결한 스토어. 같은 계정의 중복 등록은 서버가 막으므로 오류 대신 그 스토어로 보낸다.
+  const stores = useStores();
+  const existing = guess
+    ? stores.data?.find(
+        (store) =>
+          store.platform === guess.platform &&
+          store.externalId === guess.id.toLowerCase() &&
+          store.shopNo === 1,
+      )
+    : undefined;
+  // 무료 진단에서 들어왔는데 이미 연결한 스토어면 바로 그 스토어 화면으로 간다.
+  useEffect(() => {
+    if (fromDiagnosis && existing)
+      navigate(`/stores/${existing.id}`, { replace: true });
+  }, [fromDiagnosis, existing, navigate]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (add.isPending) return;
     try {
       const raw = formValues(event.currentTarget);
       const text = (key: string) => String(raw[key] ?? "").trim() || undefined;
+      if (existing && (text("shopNo") ?? "1") === "1") {
+        navigate(`/stores/${existing.id}`);
+        return;
+      }
       // 빈 칸은 보내지 않는다. 주소만 있으면 서버가 플랫폼·스토어 ID·쇼핑몰 번호를 판별한다.
       const input = storeInputSchema.parse({
         storeUrl: text("storeUrl"),
@@ -249,6 +268,7 @@ export function StoreNewPage() {
                 <PlatformMark platform={guess.platform} size="2.25rem" />
                 <span>
                   <strong>{platformNames[guess.platform]}</strong> · {guess.id}
+                  {existing && ` · 이미 연결한 스토어예요`}
                 </span>
               </>
             ) : (
@@ -280,7 +300,7 @@ export function StoreNewPage() {
           </details>
           <ErrorMessage error={error ?? add.error} />
           <Button type="submit" size="lg" block loading={add.isPending}>
-            스토어 등록
+            {existing ? "연결한 스토어 열기" : "스토어 등록"}
           </Button>
         </form>
       </Panel>
