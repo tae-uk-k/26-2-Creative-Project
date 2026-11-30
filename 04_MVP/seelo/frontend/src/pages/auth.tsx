@@ -118,12 +118,20 @@ function SocialButtons({
     </div>
   );
 }
+// 가입에서는 처음 정하는 비밀번호이고, 재설정에서는 기존 것을 바꾸는 새 비밀번호다.
 // preset: 영상 시연에서 미리 채우는 비밀번호.
-function PasswordFields({ preset }: { preset?: string }) {
+function PasswordFields({
+  reset = false,
+  preset,
+}: {
+  reset?: boolean;
+  preset?: string;
+}) {
+  const label = reset ? "새 비밀번호" : "비밀번호";
   return (
     <>
       <TextField
-        label="새 비밀번호"
+        label={label}
         name="password"
         type="password"
         autoComplete="new-password"
@@ -134,7 +142,7 @@ function PasswordFields({ preset }: { preset?: string }) {
         defaultValue={preset}
       />
       <TextField
-        label="비밀번호 확인"
+        label={`${label} 확인`}
         name="passwordConfirm"
         type="password"
         autoComplete="new-password"
@@ -477,7 +485,7 @@ export function PasswordPage({ reset = false }: { reset?: boolean }) {
         }}
       >
         {reset ? (
-          <PasswordFields />
+          <PasswordFields reset />
         ) : (
           <TextField
             label="이메일"

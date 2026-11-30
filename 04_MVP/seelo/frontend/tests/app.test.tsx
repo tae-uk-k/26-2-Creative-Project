@@ -132,6 +132,10 @@ describe("화면 통합", () => {
     expect(
       screen.getByRole("link", { name: "로그인" }).getAttribute("href"),
     ).toBe(`/login?returnTo=${encodeURIComponent(next)}`);
+    // 가입에서는 처음 정하는 비밀번호라 '새'를 붙이지 않는다.
+    expect(screen.getByLabelText("비밀번호")).toBeTruthy();
+    expect(screen.getByLabelText("비밀번호 확인")).toBeTruthy();
+    expect(screen.queryByLabelText(/새 비밀번호/)).toBeNull();
   });
   it("무료 진단 중에는 점검 단계와 가입하면 얻는 것을 보여 준다", async () => {
     const runtime = createRuntime("api");
