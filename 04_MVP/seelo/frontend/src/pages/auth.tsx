@@ -118,20 +118,13 @@ function SocialButtons({
     </div>
   );
 }
-// 가입에서는 처음 정하는 비밀번호이고, 재설정에서는 기존 것을 바꾸는 새 비밀번호다.
-// preset: 영상 시연에서 미리 채우는 비밀번호.
-function PasswordFields({
-  reset = false,
-  preset,
-}: {
-  reset?: boolean;
-  preset?: string;
-}) {
-  const label = reset ? "새 비밀번호" : "비밀번호";
+// 비밀번호 재설정 칸. 기존 비밀번호를 바꾸므로 '새 비밀번호'이고 확인 칸을 둔다.
+// 가입은 비밀번호 칸 하나만 둔다(SignupPage).
+function PasswordFields() {
   return (
     <>
       <TextField
-        label={label}
+        label="새 비밀번호"
         name="password"
         type="password"
         autoComplete="new-password"
@@ -139,15 +132,13 @@ function PasswordFields({
         minLength={8}
         maxLength={128}
         hint="영문과 숫자를 섞어 8자 이상"
-        defaultValue={preset}
       />
       <TextField
-        label={`${label} 확인`}
+        label="새 비밀번호 확인"
         name="passwordConfirm"
         type="password"
         autoComplete="new-password"
         required
-        defaultValue={preset}
       />
     </>
   );
@@ -293,6 +284,8 @@ export function SignupPage() {
     if (returnTo) rememberOAuthReturn(returnTo);
     signup.mutate({
       ...value,
+      // 가입은 비밀번호를 한 번만 받는다. 서버의 확인 값에는 같은 값을 보낸다.
+      passwordConfirm: value.password,
       agreeTerms: value.agreeTerms === "on",
       agreePrivacy: value.agreePrivacy === "on",
     });
@@ -323,7 +316,17 @@ export function SignupPage() {
           autoComplete="username"
           defaultValue={preset?.email}
         />
-        <PasswordFields preset={preset?.password} />
+        <TextField
+          label="비밀번호"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          maxLength={128}
+          hint="영문과 숫자를 섞어 8자 이상"
+          defaultValue={preset?.password}
+        />
         <Agreements />
         <ErrorMessage error={signup.error} />
         <Button type="submit" size="lg" block loading={signup.isPending}>
@@ -485,7 +488,7 @@ export function PasswordPage({ reset = false }: { reset?: boolean }) {
         }}
       >
         {reset ? (
-          <PasswordFields reset />
+          <PasswordFields />
         ) : (
           <TextField
             label="이메일"

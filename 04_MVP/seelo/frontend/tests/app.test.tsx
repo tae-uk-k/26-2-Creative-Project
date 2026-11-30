@@ -132,10 +132,32 @@ describe("화면 통합", () => {
     expect(
       screen.getByRole("link", { name: "로그인" }).getAttribute("href"),
     ).toBe(`/login?returnTo=${encodeURIComponent(next)}`);
-    // 가입에서는 처음 정하는 비밀번호라 '새'를 붙이지 않는다.
+    // 가입은 비밀번호 칸 하나만 둔다. 확인 칸과 '새'는 없다.
     expect(screen.getByLabelText("비밀번호")).toBeTruthy();
-    expect(screen.getByLabelText("비밀번호 확인")).toBeTruthy();
+    expect(screen.queryByLabelText(/비밀번호 확인/)).toBeNull();
     expect(screen.queryByLabelText(/새 비밀번호/)).toBeNull();
+  });
+  it("가입은 비밀번호를 한 번만 받고 확인 값에 같은 값을 보낸다", async () => {
+    const runtime = createRuntime("api");
+    runtime.queryClient.setQueryData(sessionKey, null);
+    runtime.auth.signup = vi
+      .fn()
+      .mockResolvedValue({ mailTicket: "t", email: "new@shop.kr" });
+    mount("/signup", runtime);
+    change("이메일", "new@shop.kr");
+    change("비밀번호", "abcd1234");
+    fireEvent.click(screen.getByLabelText("전체 동의"));
+    fireEvent.click(screen.getByRole("button", { name: "인증 메일 요청" }));
+    await screen.findByText("new@shop.kr");
+    expect(vi.mocked(runtime.auth.signup).mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        email: "new@shop.kr",
+        password: "abcd1234",
+        passwordConfirm: "abcd1234",
+        agreeTerms: true,
+        agreePrivacy: true,
+      }),
+    );
   });
   it("무료 진단 중에는 점검 단계와 가입하면 얻는 것을 보여 준다", async () => {
     const runtime = createRuntime("api");
