@@ -22,6 +22,7 @@ import { Button, ButtonLink } from "../ui/Button";
 import { Badge, Chip, Notice, Panel } from "../ui/Display";
 import { DiffView } from "../ui/DiffView";
 import { Checkbox } from "../ui/Field";
+import { MachineInfo } from "../ui/MachineInfo";
 import { Page, PageHeader, Stack } from "../ui/Layout";
 import { ActionBar, ConfirmDialog } from "../ui/Overlay";
 import { Timeline } from "../ui/Steps";
@@ -201,6 +202,11 @@ function PlanReview({ workspace, plan }: { workspace: Workspace; plan: Plan }) {
                   before={change.before}
                   after={change.proposed}
                   showRaw={admin}
+                />
+                <MachineInfo
+                  html={change.proposed}
+                  platform={workspace.store.platform}
+                  showCode={admin}
                 />
                 <div
                   style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}

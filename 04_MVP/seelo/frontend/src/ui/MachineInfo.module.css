@@ -1,0 +1,61 @@
+.box {
+  border-radius: var(--s-r-lg);
+  background: var(--s-grey50);
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  min-height: 2.75rem;
+  padding: var(--s-2) var(--s-4);
+  border-radius: var(--s-r-lg);
+  color: var(--s-grey800);
+  cursor: pointer;
+  font-size: var(--s-t6);
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.summary::after {
+  margin-left: auto;
+  color: var(--s-grey500);
+  content: "펼치기";
+  font-size: var(--s-t7);
+}
+.box[open] .summary::after {
+  content: "접기";
+}
+.summary:hover {
+  background: var(--s-grey100);
+}
+.summary svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--s-blue500);
+}
+.title {
+  font-weight: 700;
+}
+.brief {
+  color: var(--s-grey600);
+  font-size: var(--s-t7);
+}
+.body {
+  display: grid;
+  gap: var(--s-3);
+  padding: 0 var(--s-4) var(--s-4);
+}
+.code {
+  max-height: 18rem;
+  margin: 0;
+  overflow: auto;
+  padding: var(--s-3);
+  border-radius: var(--s-r-md);
+  color: var(--s-grey800);
+  background: var(--s-paper);
+  font-size: var(--s-t7);
+  line-height: 1.5;
+  white-space: pre;
+}
