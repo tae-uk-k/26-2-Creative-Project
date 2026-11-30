@@ -118,13 +118,20 @@ function SocialButtons({
     </div>
   );
 }
-// 비밀번호 재설정 칸. 기존 비밀번호를 바꾸므로 '새 비밀번호'이고 확인 칸을 둔다.
-// 가입은 비밀번호 칸 하나만 둔다(SignupPage).
-function PasswordFields() {
+// 가입에서는 처음 정하는 비밀번호이고, 재설정에서는 기존 것을 바꾸는 새 비밀번호다.
+// preset: 영상 시연에서 미리 채우는 비밀번호.
+function PasswordFields({
+  reset = false,
+  preset,
+}: {
+  reset?: boolean;
+  preset?: string;
+}) {
+  const label = reset ? "새 비밀번호" : "비밀번호";
   return (
     <>
       <TextField
-        label="새 비밀번호"
+        label={label}
         name="password"
         type="password"
         autoComplete="new-password"
@@ -132,13 +139,15 @@ function PasswordFields() {
         minLength={8}
         maxLength={128}
         hint="영문과 숫자를 섞어 8자 이상"
+        defaultValue={preset}
       />
       <TextField
-        label="새 비밀번호 확인"
+        label={`${label} 확인`}
         name="passwordConfirm"
         type="password"
         autoComplete="new-password"
         required
+        defaultValue={preset}
       />
     </>
   );
@@ -272,7 +281,7 @@ export function SignupPage() {
   const { auth, video } = useRuntime();
   const [params] = useSearchParams();
   // 영상 시연은 새 가입 계정을 미리 채운다. 약관 동의만 고르면 된다.
-  const preset = video?.hints.signup;
+  const [preset] = useState(() => video?.hints.signup());
   const signup = useMutation({ mutationFn: auth.signup });
   const returnTo = params.get("returnTo");
   // 이메일 가입도 같은 브라우저에서 인증하면 원래 가려던 곳(예: 무료 진단 뒤 스토어 연결)으로 잇는다.
@@ -284,8 +293,6 @@ export function SignupPage() {
     if (returnTo) rememberOAuthReturn(returnTo);
     signup.mutate({
       ...value,
-      // 가입은 비밀번호를 한 번만 받는다. 서버의 확인 값에는 같은 값을 보낸다.
-      passwordConfirm: value.password,
       agreeTerms: value.agreeTerms === "on",
       agreePrivacy: value.agreePrivacy === "on",
     });
@@ -316,17 +323,7 @@ export function SignupPage() {
           autoComplete="username"
           defaultValue={preset?.email}
         />
-        <TextField
-          label="비밀번호"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          maxLength={128}
-          hint="영문과 숫자를 섞어 8자 이상"
-          defaultValue={preset?.password}
-        />
+        <PasswordFields preset={preset?.password} />
         <Agreements />
         <ErrorMessage error={signup.error} />
         <Button type="submit" size="lg" block loading={signup.isPending}>
@@ -488,7 +485,7 @@ export function PasswordPage({ reset = false }: { reset?: boolean }) {
         }}
       >
         {reset ? (
-          <PasswordFields />
+          <PasswordFields reset />
         ) : (
           <TextField
             label="이메일"
