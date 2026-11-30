@@ -80,9 +80,33 @@ server {
     expires 1y;
     try_files $uri =404;
   }
+  location = / {
+    root /usr/share/nginx/html;
+    expires -1;
+    try_files /landing.html =404;
+  }
+  location = /diagnosis {
+    root /usr/share/nginx/html;
+    expires -1;
+    try_files /diagnosis.html =404;
+  }
+  location = /diagnosis/ {
+    return 308 /diagnosis$is_args$args;
+  }
+  location ~ ^/(landing|diagnosis)\.html$ {
+    internal;
+  }
+
+  # 앱 화면은 직접 접근·새로고침에서도 React 진입 파일을 제공한다.
+  location ~* ^/(login|signup|verify-email|password|terms|privacy|home|stores|exposure|operator|account|demo)(/|$) {
+    root /usr/share/nginx/html;
+    expires -1;
+    try_files /index.html =404;
+  }
   location / {
     root /usr/share/nginx/html;
     expires -1;
-    try_files $uri /index.html;
+    error_page 404 /index.html;
+    try_files $uri =404;
   }
 }

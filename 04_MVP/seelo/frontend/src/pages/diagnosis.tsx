@@ -17,6 +17,13 @@ import styles from "./diagnosis.module.css";
 export function DiagnosisPage() {
   const runtime = useRuntime();
   const session = useSession();
+  useEffect(() => {
+    const title = document.title;
+    document.title = "쇼핑몰 상품 정보 무료 진단 · seelo";
+    return () => {
+      document.title = title;
+    };
+  }, []);
   const video = runtime.mode === "video";
   const [params, setParams] = useSearchParams();
   // 가입·로그인 뒤 돌아오면 진단하던 주소를 다시 채운다. 영상 시연은 시연 상품 주소를 미리 채운다.

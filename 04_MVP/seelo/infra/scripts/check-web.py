@@ -10,6 +10,8 @@ import re
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -37,6 +39,29 @@ def check(host: str, commit: str | None, secure_cookie: bool) -> list[str]:
     assert status == 200 and '<div id="root"></div>' in index, "frontend_index_missing"
     assert "no-cache" in " ".join(headers.get("cache-control", [])), "index_cache_policy"
     done.append("첫 화면 index.html·캐시 정책")
+    public_pages = {
+        "/": "seelo | 쇼핑몰 상품 정보 정비",
+        "/diagnosis": "쇼핑몰 상품 정보 무료 진단 · seelo",
+    }
+    origin = "https://seelo.site"
+    for path, title in public_pages.items():
+        status, body, headers = fetch(host, path)
+        assert status == 200 and f"<title>{title}</title>" in body, f"public_title:{path}"
+        assert f'<link rel="canonical" href="{origin}{path}"' in body, f"public_canonical:{path}"
+        assert 'name="description"' in body, f"public_description:{path}"
+        assert "noindex" not in body and not headers.get("x-robots-tag"), f"public_noindex:{path}"
+    status, _, headers = fetch(host, "/diagnosis/?url=example.com")
+    location = urlsplit(headers.get("location", [""])[0])
+    assert status == 308, "diagnosis_redirect_status"
+    assert (location.path, location.query) == ("/diagnosis", "url=example.com"), "diagnosis_redirect_target"
+    status, body, headers = fetch(host, "/robots.txt")
+    assert status == 200 and "text/plain" in " ".join(headers.get("content-type", [])), "robots_type"
+    assert f"Sitemap: {origin}/sitemap.xml" in body.splitlines(), "robots_sitemap"
+    status, body, headers = fetch(host, "/sitemap.xml")
+    assert status == 200 and "xml" in " ".join(headers.get("content-type", [])), "sitemap_type"
+    urls = [loc.text for loc in ElementTree.fromstring(body).findall(".//{*}loc")]
+    assert sorted(urls) == sorted(origin + path for path in public_pages), "sitemap_urls"
+    done.append("공개 검색 제목·대표 URL·robots.txt·사이트맵")
     deep_paths = (
         "/stores",
         "/stores/1/products?page=2",
@@ -44,11 +69,17 @@ def check(host: str, commit: str | None, secure_cookie: bool) -> list[str]:
         "/operator",
         "/login?returnTo=%2Fstores",
     )
+    app_shell = None
     for path in deep_paths:
         status, body, _ = fetch(host, path)
-        # 직접 접근·새로고침도 같은 React 진입 파일을 받아야 한다.
-        assert status == 200 and body == index, f"spa_fallback_failed:{path}"
+        assert status == 200 and '<div id="root"></div>' in body, f"spa_fallback_failed:{path}"
+        assert '<meta name="robots" content="noindex"' in body, f"app_noindex:{path}"
+        if app_shell is None:
+            app_shell = body
+        assert body == app_shell, f"spa_shell_mismatch:{path}"
     done.append("직접 경로 접근·새로고침")
+    status, body, _ = fetch(host, "/missing-page-for-smoke-test")
+    assert status == 404 and body == app_shell, "missing_page_must_return_404"
     script = re.search(r'src="(/assets/[^"]+\.js)"', index)
     assert script, "asset_reference_missing"
     status, _, asset = fetch(host, script.group(1))
