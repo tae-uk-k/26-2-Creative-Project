@@ -73,14 +73,14 @@ describe("통합 관리", () => {
     const list = await screen.findByRole("list", { name: "회원 목록" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     fireEvent.click(within(list).getByText("locked-user@seelo.example"));
-    expect(await screen.findByText(/까지 · 연속 실패 5회/)).toBeDefined();
+    expect(await screen.findByText(/연속 5회 실패/)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "로그인 잠금 풀기" }));
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
         name: "잠금 풀기",
       }),
     );
-    expect(await screen.findByText("반영했습니다.")).toBeDefined();
+    expect(await screen.findByText("반영했어요.")).toBeDefined();
     expect(
       screen.queryByRole("button", { name: "로그인 잠금 풀기" }),
     ).toBeNull();
@@ -96,7 +96,7 @@ describe("통합 관리", () => {
 
   it("내 계정과 인증 전 계정에는 쓸 수 없는 행동 버튼을 숨긴다", async () => {
     mount("/operator/members/1");
-    expect(await screen.findByText(/내 계정입니다/)).toBeDefined();
+    expect(await screen.findByText(/내 계정이에요/)).toBeDefined();
     expect(screen.queryByRole("button", { name: /관리자/ })).toBeNull();
     cleanup();
     mount("/operator/members/5");
@@ -109,7 +109,7 @@ describe("통합 관리", () => {
   it("판매자 계정에는 통합 관리를 보여 주지 않는다", async () => {
     mount("/operator/members", "seller");
     expect(
-      await screen.findByText("관리자 계정만 볼 수 있습니다."),
+      await screen.findByText("관리자 계정만 볼 수 있어요."),
     ).toBeDefined();
     expect(screen.queryByRole("list", { name: "회원 목록" })).toBeNull();
   });

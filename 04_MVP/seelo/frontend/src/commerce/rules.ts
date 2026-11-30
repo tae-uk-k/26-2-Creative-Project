@@ -42,37 +42,34 @@ export function isRunning(workspace: Workspace): boolean {
 }
 export const jobErrors: Record<string, string> = {
   login_required:
-    "담당자 브라우저 로그인이 만료됐습니다. 운영자가 다시 로그인한 뒤 실행해 주세요.",
-  captcha: "보안 문자 확인이 필요합니다. 운영자가 직접 해결해야 합니다.",
-  security_check:
-    "플랫폼 보안 확인이 필요합니다. 운영자가 직접 해결해야 합니다.",
-  shop_identity_mismatch:
-    "열린 관리 화면의 스토어가 등록한 스토어와 다릅니다. 저장 전에 멈췄습니다.",
-  shop_not_delegated: "위임 목록에서 이 스토어를 찾지 못했습니다.",
+    "담당자 로그인이 풀렸어요. 운영자가 다시 로그인한 뒤 실행해 주세요.",
+  captcha: "보안 문자를 입력해야 해요. 운영자가 직접 풀어 주세요.",
+  security_check: "쇼핑몰 보안 확인이 필요해요. 운영자가 직접 풀어 주세요.",
+  shop_identity_mismatch: "다른 스토어의 관리 화면이 열려서 저장하지 않았어요.",
+  shop_not_delegated: "위임 목록에 이 스토어가 없어요.",
   shop_selection_ambiguous:
-    "위임 목록에 같은 값의 스토어가 여러 개라 선택하지 않았습니다.",
-  product_identity_mismatch: "열린 상품번호가 요청한 상품과 다릅니다.",
+    "위임 목록에 같은 이름의 스토어가 여러 개라 고르지 않았어요.",
+  product_identity_mismatch: "열린 상품이 요청한 상품과 달라요.",
   browser_source_changed:
-    "관리 화면의 원본이 승인 후 바뀌었습니다. 다시 수집해 주세요.",
+    "승인한 뒤 관리 화면의 상품이 바뀌었어요. 상품을 다시 불러와 주세요.",
   commerce_source_changed:
-    "상품 원본이 승인 후 바뀌었습니다. 다시 수집해 주세요.",
-  protected_field_changed:
-    "가격·재고 등 보호 항목이 바뀌어 저장하지 않았습니다.",
-  unexpected_screen: "예상과 다른 관리 화면이라 멈췄습니다.",
-  selectors_missing: "이 화면의 자동화 설정이 없습니다.",
+    "승인한 뒤 상품이 바뀌었어요. 상품을 다시 불러와 주세요.",
+  protected_field_changed: "가격이나 재고가 바뀌어서 저장하지 않았어요.",
+  unexpected_screen: "평소와 다른 관리 화면이라 멈췄어요.",
+  selectors_missing: "이 화면을 다룰 설정이 아직 없어요.",
   stalled:
-    "작업이 오래 멈춰 중단 처리했습니다. 저장 여부는 재조회로 확인합니다.",
-  disconnected: "연결 해제로 실행하지 않았습니다.",
-  manager_verification_required: "관리자 위임 권한 확인이 필요합니다.",
-  internal_error: "작업 중 오류가 났습니다. 운영자가 기록을 확인합니다.",
+    "작업이 너무 오래 걸려서 멈췄어요. 저장됐는지는 반영 결과를 다시 확인해 주세요.",
+  disconnected: "연결을 해제해서 실행하지 않았어요.",
+  manager_verification_required: "관리자 권한 확인이 먼저 필요해요.",
+  internal_error: "작업 중 문제가 생겼어요. 운영자가 확인할게요.",
   commerce_ai_unavailable: "AI 연결·모델 설정을 확인해 주세요.",
   unverifiable_extraction:
-    "AI가 원문에 없는 내용을 냈습니다. 저장하지 않고 멈췄습니다.",
-  active_plan: "승인·저장 중인 정비안이 있어 새로 만들지 않았습니다.",
+    "AI가 자료에 없는 내용을 만들어서 저장하지 않았어요.",
+  active_plan: "승인했거나 저장 중인 정비안이 있어서 새로 만들지 않았어요.",
   no_automatic_fields:
-    "현재 수정 방식에서 자동 저장할 수 있는 항목이 없습니다.",
+    "지금 수정 방식으로는 자동으로 저장할 수 있는 항목이 없어요.",
   browser_read_failed:
-    "관리 화면에서 상품을 읽지 못했습니다. 상품번호를 확인해 주세요.",
+    "관리 화면에서 상품을 읽지 못했어요. 상품번호를 확인해 주세요.",
 };
 export function jobMessage(code: string | null | undefined): string {
   return code ? (jobErrors[code] ?? `작업 실패: ${code}`) : "";
@@ -192,7 +189,7 @@ export function validateCommand(
   const { product } = workspace;
   const plan = latestPlan(workspace);
   if (isRunning(workspace) && command.action !== "verify")
-    reject("저장 중입니다. 최신 상태를 먼저 확인해 주세요.");
+    reject("저장하는 중이에요. 최신 상태를 먼저 확인해 주세요.");
   // 자료 보완·정비안 생성·승인은 고객 계정에서 한다. 서버도 같은 소유자 검사를 한다.
   if (
     ["research", "facts", "answers", "generate", "prepare"].includes(
@@ -200,7 +197,7 @@ export function validateCommand(
     ) &&
     !isOwner(workspace, viewer)
   )
-    reject("고객 계정에서 진행하는 단계입니다.");
+    reject("고객 계정에서 하는 단계예요.");
   if (command.action === "prepare") {
     if (command.sourceUrls.length > 3)
       reject("추가 자료 주소는 3개까지 입력해 주세요.");
@@ -212,7 +209,7 @@ export function validateCommand(
         ),
       )
     )
-      reject("진행 중인 정비안이 있습니다.");
+      reject("진행 중인 정비안이 있어요.");
     return;
   }
   if (command.action === "research") {
@@ -227,7 +224,7 @@ export function validateCommand(
     for (const fact of command.facts) {
       factInputSchema.parse(fact);
       if (fact.identity.trim() !== product.identity.trim())
-        reject("상품·모델·옵션이 같은 근거가 필요합니다.");
+        reject("같은 상품·모델·옵션의 근거가 필요해요.");
     }
     return;
   }
@@ -259,7 +256,7 @@ export function validateCommand(
         ),
       )
     )
-      reject("진행 중인 정비안이 있습니다.");
+      reject("진행 중인 정비안이 있어요.");
     return;
   }
   // 승인은 최신 정비안만 받는다. 저장 확인·복구·기록은 이력에서 고른 정비안도 대상으로 한다.
@@ -280,13 +277,13 @@ function validatePlanCommand(
   const { store, product } = workspace;
   const isAdmin = viewer.isAdmin;
   if (command.action === "approve" && !isOwner(workspace, viewer))
-    reject("정비안 승인은 스토어 소유자만 할 수 있습니다.");
+    reject("정비안은 스토어 주인만 승인할 수 있어요.");
   if (
     (command.action === "apply" || command.action === "rollback") &&
     !isOwner(workspace, viewer) &&
     (!isAdmin || !customerApproved(workspace, plan))
   )
-    reject("고객이 승인한 정비안만 운영자가 실행할 수 있습니다.");
+    reject("고객이 승인한 정비안만 반영할 수 있어요.");
   if (command.action === "approve") {
     const fields = command.fields ?? plan.changes.map((change) => change.field);
     if (
@@ -313,7 +310,7 @@ function validatePlanCommand(
       !isAdmin ||
       !["applied", "manual_recorded", "rolled_back"].includes(plan.status)
     )
-      reject("관리자의 공개 반영 확인이 필요합니다.");
+      reject("공개 페이지 확인은 운영자가 반영을 마친 뒤 기록해요.");
     publicUrl.parse(command.pcUrl);
     publicUrl.parse(command.mobileUrl);
     if (!command.note.trim()) reject("확인 기록을 입력해 주세요.");
@@ -339,34 +336,34 @@ function validatePlanCommand(
   }
   if (command.action === "verify") {
     if (!verifiableStatuses.includes(plan.status))
-      reject("저장 요청 이력이 필요합니다.");
+      reject("저장한 기록이 있어야 해요.");
     return;
   }
   if (command.action === "rollback") {
     if (!command.confirmed || plan.status !== "applied")
-      reject("저장이 확인된 변경만 원본 값으로 복구할 수 있습니다.");
+      reject("저장이 확인된 변경만 되돌릴 수 있어요.");
   } else {
-    if (plan.status !== "approved") reject("정비안 승인이 필요합니다.");
+    if (plan.status !== "approved") reject("정비안 승인이 먼저 필요해요.");
     if (approvedChanges(plan).some((change) => change.method === "manual"))
       return;
   }
   if (!approvedChanges(plan).length)
-    reject("서버에서 승인한 필드 목록을 확인하지 못했습니다.");
+    reject("승인한 항목 목록을 확인하지 못했어요.");
   if (!store.automaticWritesEnabled)
-    reject("서버의 상품 자동 수정이 꺼져 있습니다.");
+    reject("서버에서 자동 수정이 꺼져 있어요.");
   if (product.automaticWritesEnabled === false)
-    reject("이 상품의 자동 수정이 허용되지 않았습니다.");
+    reject("이 상품은 자동 수정 대상이 아니에요.");
   if (product.snapshotSource === "browser") {
     if (store.managerStatus !== "verified")
-      reject("관리자 위임 권한 확인이 필요합니다.");
+      reject("관리자 권한 확인이 먼저 필요해요.");
   } else if (product.fieldSupport.mode === "browser") {
-    reject("관리자 화면에서 직접 수집한 원본이 필요합니다.");
+    reject("관리 화면에서 불러온 상품이 필요해요.");
   } else if (
     !["authorized", "read_verified", "write_verified"].includes(
       store.apiStatus,
     ) ||
     product.snapshotSource !== "api"
   ) {
-    reject("상품을 수정할 API 연결과 직접 수집한 원본이 필요합니다.");
+    reject("API 연결과 관리 화면에서 불러온 상품이 필요해요.");
   }
 }

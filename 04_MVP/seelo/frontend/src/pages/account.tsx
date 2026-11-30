@@ -78,7 +78,7 @@ export function AccountPage() {
                 </p>
               ) : change.isSuccess ? (
                 <Notice tone="success" title="비밀번호를 바꿨어요">
-                  다른 기기의 로그인은 끝났습니다.
+                  다른 기기에서는 로그아웃됐어요.
                 </Notice>
               ) : (
                 <form
@@ -157,7 +157,7 @@ export function AccountPage() {
       >
         <p>
           연결한 스토어, 불러온 상품, 정비안과 기록이 모두 지워지고 되돌릴 수
-          없습니다. 쇼핑몰에 이미 반영한 내용은 그대로 남습니다. 쇼핑몰 관리자
+          없어요. 쇼핑몰에 이미 반영한 내용은 그대로 남아요. 쇼핑몰 관리자
           화면에서 seelo에 준 권한은 직접 해제해 주세요.
         </p>
         <TextField

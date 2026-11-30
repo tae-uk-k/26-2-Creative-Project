@@ -21,6 +21,7 @@ import {
   workspacePhase,
   type ProductPhase,
 } from "../commerce/progress";
+import { changeBrief } from "../commerce/machine";
 import { reportPairs } from "../commerce/report";
 import {
   approvedChanges,
@@ -522,11 +523,14 @@ function ChangeChips({ plan, admin }: { plan: Plan; admin: boolean }) {
       {plan.changes.map((change) => (
         <li key={change.field} className={styles.changeItem}>
           {fieldNames[change.field]}
-          {admin && (
-            <Badge tone={change.method === "manual" ? "orange" : "blue"}>
-              {methodLabels[change.method]}
-            </Badge>
-          )}
+          <span className={styles.changeEnd}>
+            <span className={styles.changeBrief}>{changeBrief(change)}</span>
+            {admin && (
+              <Badge tone={change.method === "manual" ? "orange" : "blue"}>
+                {methodLabels[change.method]}
+              </Badge>
+            )}
+          </span>
         </li>
       ))}
     </ul>
@@ -767,7 +771,7 @@ function ManualForm({ ctx, plan }: { ctx: StepContext; plan: Plan }) {
       <Checkbox
         name="confirmed"
         required
-        label="관리 화면에 승인한 모든 값을 저장하고 재조회했습니다."
+        label="승인한 값을 모두 관리 화면에 저장하고 다시 확인했어요"
       />
       <TextArea
         label="작업 기록"
@@ -1100,7 +1104,7 @@ function AdvancedPanel({ ctx }: { ctx: StepContext }) {
               <Checkbox
                 name="allowEditorConversion"
                 disabled={busy || active}
-                label="상세설명 API 적용 시 HTML 형식 전환을 허용합니다."
+                label="상세설명을 API로 저장할 때 HTML 형식으로 바뀌어도 괜찮아요"
               />
             )}
             <Button type="submit" variant="secondary" disabled={busy || active}>

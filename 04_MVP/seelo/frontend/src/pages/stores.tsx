@@ -115,7 +115,7 @@ export function StoresPage() {
               </ButtonLink>
             }
           >
-            스마트스토어나 카페24 주소만 있으면 됩니다.
+            스마트스토어나 카페24 주소만 있으면 돼요.
           </EmptyState>
         </Panel>
       )}
@@ -272,7 +272,7 @@ export function StoreNewPage() {
                 </span>
               </>
             ) : (
-              <span>스마트스토어·카페24 주소를 넣으면 바로 알아봅니다.</span>
+              <span>스마트스토어·카페24 주소를 넣으면 바로 알아봐요.</span>
             )}
           </div>
           <TextField label="스토어 이름 (선택)" name="name" maxLength={100} />
@@ -662,7 +662,7 @@ function OperatorVerify({ store }: { store: Store }) {
           defaultValue={
             store.delegatedIdentity?.storeName ?? (video ? store.name : "")
           }
-          hint="실행기가 이 값과 화면 값을 정확히 대조합니다."
+          hint="관리 화면에 보이는 값과 글자 하나까지 같아야 해요."
         />
         <TextField
           label="위임 목록의 고유 ID (확인한 경우)"
@@ -1324,11 +1324,11 @@ function StoreSettings({ store }: { store: Store }) {
         }
       >
         <p>
-          대기 중인 작업을 취소하고 보관한 연결 정보를 지웁니다. 쇼핑몰의
+          대기 중인 작업을 멈추고 보관한 연결 정보를 지워요. 쇼핑몰에 준
           매니저·부운영자·앱 권한은 쇼핑몰 관리 화면에서 직접 지워 주세요.
         </p>
         <Checkbox
-          label="이 스토어의 seelo 연결을 해제합니다."
+          label="이 스토어 연결을 해제할게요"
           checked={checked}
           onChange={(event) => setChecked(event.target.checked)}
         />

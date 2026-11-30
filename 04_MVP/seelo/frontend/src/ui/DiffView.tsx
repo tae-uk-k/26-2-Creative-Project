@@ -66,6 +66,11 @@ export function DiffView({
     diff.prefix.length + diff.added.length + diff.suffix.length > 420 ||
     diff.prefix.length + diff.removed.length + diff.suffix.length > 420;
   const clamp = long && !open ? styles.clamped : "";
+  // 정비안은 보통 기존 본문 끝에 새 줄로 정보를 붙인다.
+  const appended =
+    /^\s*\n/.test(diff.added) &&
+    diff.added.trim().includes("\n") &&
+    !diff.suffix.trim();
   return (
     <div
       className={[styles.wrap, open && styles.open].filter(Boolean).join(" ")}
@@ -94,7 +99,15 @@ export function DiffView({
           <span className={styles.sideLabel}>{afterLabel}</span>
           <div className={[styles.text, clamp].join(" ")}>
             {diff.prefix}
-            {diff.added && <ins className={styles.added}>{diff.added}</ins>}
+            {diff.added &&
+              (appended ? (
+                // 끝에 덧붙는 여러 줄은 한 덩어리로 보여 준다. 줄마다 상자를 씌우지 않는다.
+                <ins className={styles.addedBlock}>
+                  {diff.added.replace(/^\s*\n/, "")}
+                </ins>
+              ) : (
+                <ins className={styles.added}>{diff.added}</ins>
+              ))}
             {diff.suffix}
           </div>
         </div>

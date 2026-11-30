@@ -56,7 +56,9 @@ describe("플랫폼과 승인 경계", () => {
     const command = { action: "apply", planId: plan.id } as const;
     expect(() => validateCommand(workspace, command)).not.toThrow();
     workspace.store.managerStatus = "revoked";
-    expect(() => validateCommand(workspace, command)).toThrow("위임 권한");
+    expect(() => validateCommand(workspace, command)).toThrow(
+      "관리자 권한 확인",
+    );
   });
   it("두 플랫폼만 등록한다", () => {
     expect(platformSchema.safeParse("shopify").success).toBe(false);
@@ -95,7 +97,7 @@ describe("플랫폼과 승인 경계", () => {
           },
         ],
       }),
-    ).toThrow("같은 근거");
+    ).toThrow("같은 상품·모델·옵션의 근거");
   });
   it("인용문에 없는 값을 거절한다", async () => {
     const { workspace } = await draft();
@@ -351,7 +353,7 @@ describe("저장·공개 확인·복구", () => {
         },
         operator,
       ),
-    ).toThrow("소유자");
+    ).toThrow("스토어 주인만 승인");
     expect(() =>
       validateCommand(
         workspace,
@@ -407,7 +409,7 @@ describe("저장·공개 확인·복구", () => {
     expect(isRunning(workspace)).toBe(true);
     expect(() =>
       validateCommand(workspace, { action: "apply", planId: plan.id }),
-    ).toThrow("저장 중");
+    ).toThrow("저장하는 중");
     plan.job.stale = true;
     expect(isRunning(workspace)).toBe(false);
   });
@@ -457,7 +459,7 @@ describe("저장·공개 확인·복구", () => {
         action: "apply",
         planId: latestPlan(workspace)!.id,
       }),
-    ).toThrow("직접 수집한 원본");
+    ).toThrow("관리 화면에서 불러온 상품");
   });
   it("공개 확인은 관리자만 기록한다", async () => {
     const { workspace } = await draft();
@@ -476,7 +478,7 @@ describe("저장·공개 확인·복구", () => {
         },
         false,
       ),
-    ).toThrow("관리자");
+    ).toThrow("운영자가 반영을 마친 뒤");
   });
   it("재조회가 필요한 uncertain 상태에서 재적용을 차단한다", async () => {
     const { workspace } = await draft();

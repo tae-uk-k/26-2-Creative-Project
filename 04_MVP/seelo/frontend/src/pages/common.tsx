@@ -55,7 +55,7 @@ export function NotFoundPage() {
     <Page width="medium">
       <EmptyState
         emoji="🧭"
-        title="페이지를 찾을 수 없습니다."
+        title="페이지를 찾을 수 없어요"
         action={<ButtonLink to="/home">홈으로</ButtonLink>}
       />
     </Page>
@@ -66,7 +66,7 @@ export function InvalidPath() {
     <Page width="medium">
       <EmptyState
         emoji="🔗"
-        title="주소가 올바르지 않습니다."
+        title="주소가 올바르지 않아요"
         action={<ButtonLink to="/stores">스토어 목록</ButtonLink>}
       />
     </Page>

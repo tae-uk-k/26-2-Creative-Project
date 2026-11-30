@@ -300,9 +300,7 @@ describe("화면 통합", () => {
     const dialog = within(screen.getByRole("dialog"));
     const confirm = dialog.getByRole("button", { name: "연결 해제" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(
-      dialog.getByLabelText("이 스토어의 seelo 연결을 해제합니다."),
-    );
+    fireEvent.click(dialog.getByLabelText("이 스토어 연결을 해제할게요"));
     fireEvent.click(confirm);
     await screen.findByRole("heading", { name: "API 연결" });
     expect(screen.queryByRole("button", { name: "상품 추가" })).toBeNull();
@@ -359,7 +357,7 @@ describe("화면 통합", () => {
     fireEvent.click(within(list).getAllByRole("link")[0]);
     await screen.findByText("판매자 승인을 기다려요.");
     fireEvent.click(screen.getByRole("link", { name: "정비안 보기" }));
-    await screen.findByText("고객 승인 대기 · 운영자는 승인할 수 없습니다.");
+    await screen.findByText("고객이 승인하면 반영할 수 있어요.");
     expect(screen.queryByRole("button", { name: /승인하기/ })).toBeNull();
   });
   it("관리자 화면 수집 작업이 끝나면 가져온 상품으로 이동한다", async () => {

@@ -54,15 +54,36 @@ export function machineReadable(html: string): MachineReadable | null {
   return { table, rows, sources, faq, folded, jsonLd, jsonLdInvalid };
 }
 
-// 구조화 데이터가 없을 때 이유. 서버 규칙(facts_section)과 같은 조건이다.
-// 판매자에게는 설정 이름을 보이지 않는다. 운영자에게만 바꿀 설정을 알려 준다.
-export function jsonLdAbsentReason(
+// 구조화 데이터(JSON-LD) 칸의 값. 서버 규칙(facts_section)과 같은 조건이다.
+// 판매자에게는 있다·없다만 보인다. 운영자에게만 없는 이유와 설정 이름을 보인다.
+export function jsonLdValue(
+  info: MachineReadable,
   platform: Platform,
   operator = false,
 ): string {
-  if (platform === "smartstore")
-    return "스마트스토어가 스크립트를 지워 넣지 않습니다";
-  return operator
-    ? "서버 설정(COMMERCE_JSON_LD)이 꺼져 있습니다"
-    : "이 쇼핑몰에는 아직 넣지 않습니다";
+  if (info.jsonLd) return `${info.jsonLd.properties}개 항목`;
+  if (info.jsonLdInvalid) return operator ? "형식 오류" : "확인 중이에요";
+  if (!operator) return "없음";
+  return platform === "smartstore"
+    ? "스마트스토어는 넣을 수 없어요"
+    : "꺼져 있어요 (COMMERCE_JSON_LD)";
+}
+
+// 상품 페이지에는 보이지 않고 검색 결과·AI만 읽는 칸.
+const metaFields = new Set([
+  "seo.meta_title",
+  "seo.meta_description",
+  "seo.meta_keywords",
+]);
+export const metaOnly = (field: string) => metaFields.has(field);
+
+// 바뀌는 항목 목록의 한 줄 설명. 무엇이 들어가는지 짧게 말한다.
+export function changeBrief(change: {
+  field: string;
+  before: string;
+  proposed: string;
+}): string {
+  const info = machineReadable(change.proposed);
+  if (info) return `상품 정보 ${info.rows}줄 추가`;
+  return change.before.trim() ? "내용을 고쳐요" : "빈칸을 채워요";
 }

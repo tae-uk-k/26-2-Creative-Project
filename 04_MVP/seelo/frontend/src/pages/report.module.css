@@ -95,3 +95,7 @@
     break-inside: avoid;
   }
 }
+.note {
+  color: var(--s-grey600);
+  font-size: var(--s-t7);
+}

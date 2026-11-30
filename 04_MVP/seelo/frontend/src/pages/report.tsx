@@ -19,6 +19,7 @@ import { EmptyState, Facts, Notice, Panel } from "../ui/Display";
 import { DiffView } from "../ui/DiffView";
 import { Page, PageHeader, Stack } from "../ui/Layout";
 import { MachineInfo } from "../ui/MachineInfo";
+import { metaOnly } from "../commerce/machine";
 import { MetricCompare, MetricRows } from "../ui/Metric";
 import { day, percent, providerLabels } from "../ui/labels";
 import { InvalidPath, QueryState } from "./common";
@@ -179,9 +180,7 @@ function ProviderSection({
       {compare.data && (
         <div className={styles.body}>
           {!compare.data.sameSnapshot && (
-            <Notice tone="info">
-              두 회차 사이에 상품 원본이 바뀌었습니다.
-            </Notice>
+            <Notice tone="info">두 회차 사이에 상품 내용이 바뀌었어요.</Notice>
           )}
           {/* 핵심 지표(상품 발견)만 크게, 나머지는 한 줄씩. 상품 화면의 AI 노출 탭과 같은 짜임이다. */}
           <div className={styles.metrics}>
@@ -292,6 +291,11 @@ function ChangesSection({
               html={change.proposed}
               platform={workspace.store.platform}
             />
+            {metaOnly(change.field) && (
+              <p className={styles.note}>
+                상품 페이지에는 안 보이고 검색 결과와 AI가 읽는 칸이에요.
+              </p>
+            )}
           </section>
         ))}
         {plan.publication.checked_at && (

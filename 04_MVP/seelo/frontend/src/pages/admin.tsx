@@ -93,7 +93,7 @@ function AdminPage({
       </PageHeader>
       <Stack>
         {session.data && !admin ? (
-          <Notice tone="error">관리자 계정만 볼 수 있습니다.</Notice>
+          <Notice tone="error">관리자 계정만 볼 수 있어요.</Notice>
         ) : (
           children
         )}
@@ -150,11 +150,11 @@ const actionGroups = [
   { value: "account", label: "계정" },
 ];
 const reasonText: Record<string, string> = {
-  self: "내 계정은 계정 화면에서 관리합니다.",
-  unverified: "이메일 인증을 마치지 않은 계정은 관리자로 지정할 수 없습니다.",
+  self: "내 계정은 계정 화면에서 바꿀 수 있어요.",
+  unverified: "이메일 인증을 마친 계정만 관리자로 지정할 수 있어요.",
   configured_admin:
-    "서버 설정(SEELO_ADMIN_EMAILS)에 있는 관리자입니다. 설정에서 먼저 빼야 역할을 거둘 수 있습니다.",
-  last_admin: "마지막 관리자의 역할은 거둘 수 없습니다.",
+    "서버 설정(SEELO_ADMIN_EMAILS)으로 지정한 관리자예요. 설정에서 먼저 빼 주세요.",
+  last_admin: "마지막 관리자는 권한을 거둘 수 없어요.",
 };
 function errorText(error: unknown) {
   if (error instanceof ApiError) {
@@ -349,8 +349,8 @@ export function AdminOverviewPage() {
                   "쇼핑몰 자동 반영",
                   data.settings.writesEnabled
                     ? data.settings.writeTargetShops > 0
-                      ? `켜짐 · 지정한 스토어 ${data.settings.writeTargetShops}곳만`
-                      : "켜짐 · 모든 상품"
+                      ? `지정한 스토어 ${data.settings.writeTargetShops}곳만 켜짐`
+                      : "모든 상품에 켜짐"
                     : "꺼짐",
                 ],
                 [
@@ -384,8 +384,7 @@ export function AdminOverviewPage() {
               ]}
             />
             <p className={styles.note}>
-              설정 값은 서버 환경 파일에서 바꿉니다. 비밀값은 이 화면에 표시하지
-              않습니다.
+              서버 환경 파일에서 바꿀 수 있어요. 비밀값은 보여 주지 않아요.
             </p>
           </Panel>
         </>
@@ -550,7 +549,7 @@ export function AdminMemberPage() {
             <Notice tone="error">{errorText(action.error)}</Notice>
           )}
           {action.isSuccess && !action.error && (
-            <Notice tone="success">반영했습니다.</Notice>
+            <Notice tone="success">반영했어요.</Notice>
           )}
           <Panel title="계정 정보" small>
             <Facts items={accountFacts(data)} />
@@ -635,7 +634,7 @@ function accountFacts(member: MemberDetail): [ReactNode, ReactNode][] {
   if (member.lockedUntil)
     rows.push([
       "로그인 잠금",
-      `${when(member.lockedUntil)}까지 · 연속 실패 ${member.failedLogins}회`,
+      `${when(member.lockedUntil)}까지 (연속 ${member.failedLogins}회 실패)`,
     ]);
   return rows;
 }
@@ -658,11 +657,11 @@ function confirmBody(pending: Pending) {
   if (!pending) return null;
   if (pending.kind === "role")
     return pending.role === "admin"
-      ? "관리자는 모든 고객의 스토어·상품과 회원 정보를 보고, 승인된 정비안을 반영할 수 있습니다."
-      : "일반 회원으로 바뀌고 운영 관리 메뉴를 더 쓸 수 없습니다.";
+      ? "관리자는 모든 고객의 스토어·상품·회원 정보를 보고 승인된 정비안을 반영할 수 있어요."
+      : "일반 회원이 되고 운영 관리 메뉴를 쓸 수 없어요.";
   if (pending.kind === "unlock")
-    return "연속 실패 횟수를 지우고 바로 다시 로그인할 수 있게 합니다.";
-  return "계정과 데이터는 그대로 두고, 로그인한 모든 기기에서 다시 로그인하게 합니다.";
+    return "연속 실패 기록을 지우고 바로 다시 로그인할 수 있게 해요.";
+  return "계정과 데이터는 그대로예요. 모든 기기에서 다시 로그인해야 해요.";
 }
 // 지금 할 수 있는 행동만 보여 준다. 내 계정과 설정 파일 지정 관리자는 이유만 알려 준다.
 function MemberActions({
@@ -677,7 +676,7 @@ function MemberActions({
   if (member.isSelf)
     return (
       <Notice tone="info">
-        내 계정입니다. 비밀번호와 탈퇴는 계정 화면에서 관리합니다.
+        내 계정이에요. 비밀번호와 탈퇴는 계정 화면에서 할 수 있어요.
       </Notice>
     );
   const roleButton =
@@ -704,8 +703,8 @@ function MemberActions({
     <Panel title="계정 관리" small>
       {member.configuredAdmin && member.role === "admin" && (
         <p className={styles.note}>
-          서버 설정으로 지정한 관리자입니다. 역할을 거두려면 서버 설정에서 먼저
-          뺍니다.
+          서버 설정으로 지정한 관리자예요. 권한을 거두려면 설정에서 먼저 빼
+          주세요.
         </p>
       )}
       <div className={styles.actions}>
@@ -921,7 +920,7 @@ export function AdminAuditPage() {
   return (
     <AdminPage
       title="감사 기록"
-      description="계정·스토어·정비안에 한 일을 누가 언제 했는지 남깁니다."
+      description="누가 언제 무엇을 했는지 볼 수 있어요."
     >
       <Panel small>
         <form className={styles.search} onSubmit={search} role="search">

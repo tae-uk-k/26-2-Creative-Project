@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { AppRoutes } from "../src/app/router";
 import { createRuntime, RuntimeProvider } from "../src/app/runtime";
-import { machineReadable } from "../src/commerce/machine";
+import {
+  changeBrief,
+  machineReadable,
+  metaOnly,
+} from "../src/commerce/machine";
+import { DiffView } from "../src/ui/DiffView";
 import { MachineInfo } from "../src/ui/MachineInfo";
 
 afterEach(() => {
@@ -56,11 +61,16 @@ describe("AI가 읽는 정보", () => {
     expect(machineReadable(broken)?.jsonLdInvalid).toBe(true);
   });
   it("판매자에게는 쉬운 말 요약만, 운영자에게는 JSON-LD 원문까지 보여 준다", () => {
+    // 판매자: 항목별 숫자와 있다·없다만 보인다.
+    const row = (term: string) =>
+      screen.getByText(term).closest("div")?.querySelector("dd")?.textContent;
     render(<MachineInfo html={cafe24} platform="cafe24" />);
-    expect(
-      screen.getByText("표 3줄 · 출처 3개 · 접힌 원문 1개 · JSON-LD 넣음"),
-    ).toBeDefined();
-    expect(screen.getByText("넣음 · 속성 3개")).toBeDefined();
+    expect(screen.getByText("AI가 읽는 정보")).toBeDefined();
+    expect(row("사양 표")).toBe("3줄");
+    expect(row("출처 표시")).toBe("3개");
+    expect(row("자주 묻는 질문")).toBe("1개");
+    expect(row("접어 둔 자료 원문")).toBe("1개");
+    expect(row("구조화 데이터 (JSON-LD)")).toBe("3개 항목");
     expect(screen.queryByLabelText("JSON-LD 원문")).toBeNull();
     cleanup();
     render(<MachineInfo html={cafe24} platform="cafe24" showCode />);
@@ -69,23 +79,56 @@ describe("AI가 읽는 정보", () => {
     );
     cleanup();
     render(<MachineInfo html={smartstore} platform="smartstore" />);
-    expect(
-      screen.getByText(
-        "넣지 않음 · 스마트스토어가 스크립트를 지워 넣지 않습니다",
-      ),
-    ).toBeDefined();
-    expect(screen.getByText('"이름: 값" 문단 2줄')).toBeDefined();
-    // 카페24에 JSON-LD가 없을 때: 판매자에게는 쉬운 말, 운영자에게는 바꿀 설정 이름
+    expect(row("사양 목록")).toBe("2줄");
+    expect(row("구조화 데이터 (JSON-LD)")).toBe("없음");
+    expect(screen.queryByText("자주 묻는 질문")).toBeNull();
+    // 운영자에게만 없는 이유와 설정 이름을 보인다.
     const without = cafe24.replace(/<script[\s\S]*?<\/script>/, "");
     cleanup();
     render(<MachineInfo html={without} platform="cafe24" />);
-    expect(
-      screen.getByText("넣지 않음 · 이 쇼핑몰에는 아직 넣지 않습니다"),
-    ).toBeDefined();
+    expect(row("구조화 데이터 (JSON-LD)")).toBe("없음");
     expect(screen.queryByText(/COMMERCE_JSON_LD/)).toBeNull();
     cleanup();
     render(<MachineInfo html={without} platform="cafe24" showCode />);
     expect(screen.getByText(/COMMERCE_JSON_LD/)).toBeDefined();
+    cleanup();
+    render(<MachineInfo html={smartstore} platform="smartstore" showCode />);
+    expect(row("구조화 데이터 (JSON-LD)")).toBe(
+      "스마트스토어는 넣을 수 없어요",
+    );
+  });
+  it("바뀌는 항목마다 무엇이 들어가는지 짧게 말한다", () => {
+    expect(
+      changeBrief({
+        field: "description",
+        before: "<p>본문</p>",
+        proposed: cafe24,
+      }),
+    ).toBe("상품 정보 3줄 추가");
+    expect(
+      changeBrief({
+        field: "seo.meta_description",
+        before: "",
+        proposed: "벌꿀",
+      }),
+    ).toBe("빈칸을 채워요");
+    expect(
+      changeBrief({
+        field: "summary_description",
+        before: "옛 요약",
+        proposed: "새 요약",
+      }),
+    ).toBe("내용을 고쳐요");
+    expect(metaOnly("seo.meta_title")).toBe(true);
+    expect(metaOnly("summary_description")).toBe(false);
+  });
+  it("끝에 덧붙는 여러 줄은 줄마다 상자를 씌우지 않고 한 덩어리로 보여 준다", () => {
+    const { container } = render(
+      <DiffView before="<p>기존 본문</p>" after={cafe24} />,
+    );
+    const added = container.querySelectorAll("ins");
+    expect(added).toHaveLength(1);
+    expect(added[0].textContent?.startsWith("상품 정보")).toBe(true);
   });
   it("정비안 검토 화면의 상세설명 아래에 보인다", async () => {
     // 시연의 정비 완료 상품(보온병)은 서버 facts_section과 같은 모양의 seelo 영역을 가진다.
@@ -106,7 +149,7 @@ describe("AI가 읽는 정보", () => {
     );
     const item = await screen.findByRole("region", { name: "상세설명" });
     expect(within(item).getByText("AI가 읽는 정보")).toBeDefined();
-    expect(within(item).getByText(/JSON-LD 없음/)).toBeDefined();
+    expect(within(item).getByText("사양 4줄, 출처 4개")).toBeDefined();
     // 판매자 시연 화면에는 JSON-LD 원문 칸이 없다.
     expect(within(item).queryByLabelText("JSON-LD 원문")).toBeNull();
     // 요약 줄만 있는 영역은 다른 항목(요약 설명)에는 붙지 않는다.

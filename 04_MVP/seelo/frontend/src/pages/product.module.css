@@ -88,6 +88,15 @@
   font-size: var(--s-t6);
   font-weight: 600;
 }
+.changeEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.changeBrief {
+  color: var(--s-grey600);
+  font-weight: 400;
+}
 .factList {
   display: grid;
   gap: var(--s-1);

@@ -46,9 +46,7 @@ function AuthLayout({
         />
         <div className={styles.stageCopy}>
           <strong>AI 검색에서 우리 상품이 답이 되도록</strong>
-          <span>
-            스마트스토어·카페24 상품 정보를 AI가 읽기 쉽게 정리합니다.
-          </span>
+          <span>스마트스토어·카페24 상품 정보를 AI가 잘 읽도록 정리해요.</span>
         </div>
         <img
           className={styles.art}
@@ -222,7 +220,7 @@ export function LoginPage() {
     <AuthLayout title="로그인">
       {params.get("error") && (
         <Notice tone="error">
-          소셜 로그인을 완료하지 못했습니다. 다시 시도해 주세요.
+          소셜 로그인을 마치지 못했어요. 다시 시도해 주세요.
         </Notice>
       )}
       <SocialButtons intent="login" returnTo={params.get("returnTo")} />
@@ -423,7 +421,7 @@ export function VerifyPage() {
   });
   // 링크 방문만으로 토큰을 소비하지 않는다.
   return (
-    <AuthLayout title="이메일 인증" subtitle="버튼을 누르면 가입이 끝납니다.">
+    <AuthLayout title="이메일 인증" subtitle="버튼을 누르면 가입이 끝나요.">
       <ErrorMessage error={verify.error} />
       <Button
         size="lg"
@@ -460,8 +458,8 @@ export function PasswordPage({ reset = false }: { reset?: boolean }) {
           </span>
           <p role="status">
             {reset
-              ? "새 비밀번호를 저장했습니다."
-              : "요청을 접수했습니다. 이메일을 확인해 주세요."}
+              ? "새 비밀번호를 저장했어요."
+              : "가입한 이메일이면 메일이 가요. 받은편지함을 확인해 주세요."}
           </p>
           <ButtonLink to="/login" size="lg" block>
             로그인
@@ -540,7 +538,7 @@ export function PendingSignupPage() {
       title="가입 마무리"
       subtitle={
         pending.data
-          ? `${pending.data.provider === "kakao" ? "카카오" : "Google"} 계정으로 가입합니다.`
+          ? `${pending.data.provider === "kakao" ? "카카오" : "Google"} 계정으로 가입해요.`
           : undefined
       }
     >
@@ -572,7 +570,7 @@ export function PendingSignupPage() {
               name="email"
               type="email"
               required
-              hint="카카오에서 이메일을 받지 못해 따로 확인합니다."
+              hint="카카오에서 이메일을 받지 못해서 따로 확인해요."
             />
           )}
           <Agreements />

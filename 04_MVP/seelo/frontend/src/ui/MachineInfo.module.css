@@ -4,63 +4,54 @@
 }
 .summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-1) var(--s-2);
-  min-height: 2.75rem;
-  padding: var(--s-2) var(--s-4);
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
   border-radius: var(--s-r-lg);
-  color: var(--s-grey800);
   cursor: pointer;
-  font-size: var(--s-t6);
   list-style: none;
+  transition: background-color var(--s-fast) var(--s-ease);
 }
 .summary::-webkit-details-marker {
   display: none;
 }
-.summary::after {
-  margin-left: auto;
-  color: var(--s-grey500);
-  content: "펼치기";
-  font-size: var(--s-t7);
-}
-.box[open] .summary::after {
-  content: "접기";
-}
 .summary:hover {
   background: var(--s-grey100);
 }
-.summary svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  color: var(--s-blue500);
+.head {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
 }
 .title {
-  font-weight: 700;
+  color: var(--s-grey800);
+  font-size: var(--s-t6);
+  font-weight: 600;
 }
-.brief {
-  color: var(--s-grey600);
+.caption {
+  color: var(--s-grey500);
   font-size: var(--s-t7);
+}
+.chevron {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--s-grey400);
+  transition: transform var(--s-fast) var(--s-ease);
+}
+.box[open] .chevron {
+  transform: rotate(180deg);
 }
 .body {
   display: grid;
   gap: var(--s-3);
   padding: 0 var(--s-4) var(--s-4);
 }
-/* 좁은 화면: 제목 줄 오른쪽에 펼치기를 두고 요약은 다음 줄에 둔다(접힌 상자를 두 줄로). */
-@media (max-width: 40rem) {
-  .summary::after {
-    order: 1;
-  }
-  .brief {
-    order: 2;
-    flex-basis: 100%;
-  }
-}
-/* 인쇄(보고서 PDF)에서는 펼치기 안내를 쓰지 않는다. 접힌 줄의 요약만 남는다. */
+/* 인쇄(보고서 PDF)에서는 접힌 내용을 펼쳐 둔 것처럼 보이지 않으므로 화살표를 뺀다. */
 @media print {
-  .summary::after {
-    content: none;
+  .chevron {
+    display: none;
   }
 }
 .code {

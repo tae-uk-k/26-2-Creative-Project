@@ -60,9 +60,7 @@ export function OperatorPage() {
     return (
       <Page width="medium">
         <PageHeader title="운영자" />
-        <Notice tone="error">
-          관리자 계정만 고객 스토어 목록을 볼 수 있습니다.
-        </Notice>
+        <Notice tone="error">관리자 계정만 볼 수 있어요.</Notice>
       </Page>
     );
   const count = (next: OperatorTask["next"]) =>
@@ -80,10 +78,7 @@ export function OperatorPage() {
   const visible = (tasks.data ?? []).filter((task) => task.next === tab);
   return (
     <Page>
-      <PageHeader
-        title="운영 관리"
-        description="고객이 승인한 범위만 실행합니다."
-      >
+      <PageHeader title="운영 관리" description="고객이 승인한 것만 반영해요.">
         <OperatorNav />
       </PageHeader>
       <Stack>
@@ -175,7 +170,7 @@ export function OperatorPage() {
             />
             {tasks.data && visible.length === 0 && (
               <Panel>
-                <EmptyState emoji="✅" title="대기 중인 작업이 없습니다." />
+                <EmptyState emoji="✅" title="기다리는 작업이 없어요" />
               </Panel>
             )}
             {visible.length > 0 && (

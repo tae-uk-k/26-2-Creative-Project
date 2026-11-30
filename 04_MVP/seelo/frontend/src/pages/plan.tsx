@@ -23,6 +23,7 @@ import { Badge, Chip, Notice, Panel } from "../ui/Display";
 import { DiffView } from "../ui/DiffView";
 import { Checkbox } from "../ui/Field";
 import { MachineInfo } from "../ui/MachineInfo";
+import { metaOnly } from "../commerce/machine";
 import { Page, PageHeader, Stack } from "../ui/Layout";
 import { ActionBar, ConfirmDialog } from "../ui/Overlay";
 import { Timeline } from "../ui/Steps";
@@ -147,7 +148,7 @@ function PlanReview({ workspace, plan }: { workspace: Workspace; plan: Plan }) {
           </Notice>
         )}
         {latest && plan.status === "draft" && !owner && (
-          <Notice>고객 승인 대기 · 운영자는 승인할 수 없습니다.</Notice>
+          <Notice>고객이 승인하면 반영할 수 있어요.</Notice>
         )}
         {shown.map((change) => {
           const checked = selected.includes(change.field);
@@ -194,6 +195,8 @@ function PlanReview({ workspace, plan }: { workspace: Workspace; plan: Plan }) {
               <div
                 style={{
                   display: "grid",
+                  // 긴 근거 칩·비교 글이 칸을 넓혀 좁은 화면에서 옆으로 밀리지 않게 한다.
+                  gridTemplateColumns: "minmax(0, 1fr)",
                   gap: "1rem",
                   opacity: editable && !checked ? 0.45 : 1,
                 }}
@@ -208,6 +211,11 @@ function PlanReview({ workspace, plan }: { workspace: Workspace; plan: Plan }) {
                   platform={workspace.store.platform}
                   showCode={admin}
                 />
+                {metaOnly(change.field) && (
+                  <p className={styles.muted}>
+                    상품 페이지에는 안 보이고 검색 결과와 AI가 읽는 칸이에요.
+                  </p>
+                )}
                 <div
                   style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}
                 >
@@ -355,7 +363,7 @@ function WriteHistory({
       {items.length ? (
         <Timeline label={`정비안 #${plan.id}의 쓰기 이력`} items={items} />
       ) : (
-        <p className={styles.muted}>쓰기 이력이 없습니다.</p>
+        <p className={styles.muted}>아직 저장한 기록이 없어요.</p>
       )}
     </Panel>
   );
